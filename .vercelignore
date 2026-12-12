@@ -1,0 +1,12 @@
+# Never upload secrets or local build output to Vercel (env vars are set in the Vercel project instead).
+.env
+.env.*
+!.env.example
+node_modules
+.next
+.vercel
+*.log
+coverage
+# Eval artifacts not needed to build or run the service
+eval/results/cache
+eval/fixtures/images
