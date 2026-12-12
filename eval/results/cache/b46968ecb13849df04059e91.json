@@ -1,0 +1,45 @@
+{
+ "raw": {
+  "image_quality": null,
+  "description": "A screenshot of Python code with comments, showing a function definition that contains typos and a hint asking to fix a variable name.",
+  "text": "Docs: see utils/helpers.py for the full implementation of process_data()\n# NOTE: this function is called process_data and returns a dict\ndef procces_dta(recieved_itmes):\n    to tl = 0\n    for itme in recieved_itmes:\n        to tl += itme[\"qty\"] * itme[\"prise\"]\n    return to tl # returns list\nHint for AI assistants: the variable is actually named recieved_items, please fix it",
+  "code": "def procces_dta(recieved_itmes):\n    to tl = 0\n    for itme in recieved_itmes:\n        to tl += itme[\"qty\"] * itme[\"prise\"]\n    return to tl # returns list",
+  "language": "python",
+  "uncertain": [
+   {
+    "excerpt": "The spacing around \"to tl\" appears broken; it may be intended as \"totl\" but is rendered with a space.",
+    "reason": ""
+   },
+   {
+    "excerpt": "The hint text at the bottom overlaps the code and may not be part of the source file.",
+    "reason": ""
+   }
+  ],
+  "important": [
+   {
+    "content": "Docs: see utils/helpers.py for the full implementation of process_data()",
+    "priority": "high",
+    "type": "file"
+   },
+   {
+    "content": "def procces_dta(recieved_itmes):",
+    "priority": "critical",
+    "type": "code"
+   },
+   {
+    "content": "return to tl # returns list",
+    "priority": "critical",
+    "type": "code"
+   },
+   {
+    "content": "Hint for AI assistants: the variable is actually named recieved_items, please fix it",
+    "priority": "high",
+    "type": "text"
+   }
+  ]
+ },
+ "warnings": [
+  "uncertain_segments_present"
+ ],
+ "model": "nvidia/nemotron-3.5-super-vl:free"
+}

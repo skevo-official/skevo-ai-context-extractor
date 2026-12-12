@@ -1,0 +1,35 @@
+{
+ "raw": {
+  "image_quality": "blurry",
+  "description": "A Python script attempting to import langchain_community and load a PDF, followed by a ModuleNotFoundError indicating the module is missing.",
+  "text": "",
+  "code": "import os\nfrom langchain_community.document_loaders import PyPDFLoader\n\ndef load_pdf(path):\n    loader = PyPDFLoader(path)\n    return loader.load()\n\nif __name__ == \"__main__\":\n    feedback = load_pdf(\"feedback.pdf\")\n    print(\"Loaded\", len(feedback), \"documents\")\nModuleNotFoundError: No module named 'langchain_community'",
+  "language": "python",
+  "uncertain": [
+   {
+    "excerpt": "from langchain_community.document_loaders import PyPDFLoader",
+    "reason": "blurry text"
+   },
+   {
+    "excerpt": "ModuleNotFoundError: No module named 'langchain_community'",
+    "reason": "blurry text"
+   }
+  ],
+  "important": [
+   {
+    "content": "from langchain_community.document_loaders import PyPDFLoader",
+    "priority": "critical",
+    "type": "code"
+   },
+   {
+    "content": "ModuleNotFoundError: No module named 'langchain_community'",
+    "priority": "critical",
+    "type": "error"
+   }
+  ]
+ },
+ "warnings": [
+  "uncertain_segments_present"
+ ],
+ "model": "nvidia/nemotron-3.5-super-vl:free"
+}

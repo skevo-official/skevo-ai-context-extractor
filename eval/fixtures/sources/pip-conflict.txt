@@ -1,0 +1,8 @@
+requirements.txt
+fastapi==0.115.2
+pydantic>=2.9,<3
+uvicorn[standard]==0.32.0
+
+$ pip install -r requirements.txt
+ERROR: Cannot install fastapi==0.115.2 and pydantic>=2.9,<3 because these package versions have conflicting dependencies.
+ERROR: ResolutionImpossible: for help visit https://pip.pypa.io/en/latest/topics/dependency-resolution/

@@ -1,0 +1,41 @@
+{
+ "raw": {
+  "image_quality": "clear",
+  "description": "A screenshot of JavaScript source code showing a parseConfig function with validation and a normalize call that is cut off at the end.",
+  "text": "",
+  "code": "config.js\nfunction parseConfig(raw) {\n    const cfg = JSON.parse(raw);\n    if (!cfg.port) {\n        throw new Error(\"missing port\");\n    }\n    return normalize(cfg, {\n        strict: true,\n        defaults: { host: \"local\n",
+  "language": "javascript",
+  "uncertain": [
+   {
+    "excerpt": "defaults: { host: \"local",
+    "reason": "line appears cut off at the right edge; closing characters are not visible"
+   }
+  ],
+  "important": [
+   {
+    "content": "function parseConfig(raw) {",
+    "priority": "critical",
+    "type": "code"
+   },
+   {
+    "content": "throw new Error(\"missing port\");",
+    "priority": "critical",
+    "type": "code"
+   },
+   {
+    "content": "return normalize(cfg, {",
+    "priority": "high",
+    "type": "code"
+   },
+   {
+    "content": "defaults: { host: \"local",
+    "priority": "high",
+    "type": "code"
+   }
+  ]
+ },
+ "warnings": [
+  "uncertain_segments_present"
+ ],
+ "model": "nvidia/nemotron-3.5-super-vl:free"
+}

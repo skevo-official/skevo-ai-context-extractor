@@ -1,0 +1,29 @@
+{
+ "raw": {
+  "image_quality": "clear",
+  "description": "A screenshot of a Python file named app.py that imports PyPDFLoader from langchain_community.document_loaders, followed by a terminal run showing a ModuleNotFoundError because the langchain_community module is not installed.",
+  "text": "",
+  "code": "app.py\nfrom langchain_community.document_loaders import PyPDFLoader\n\ndef load(path):\n    loader = PyPDFLoader(path)\n    return loader.load()\n\n$ python app.py\nTraceback (most recent call last):\n  File \"app.py\", line 1, in <module>\n    from langchain_community.document_loaders import PyPDFLoader\nModuleNotFoundError: No module named 'langchain_community'",
+  "language": "python",
+  "uncertain": [],
+  "important": [
+   {
+    "content": "from langchain_community.document_loaders import PyPDFLoader",
+    "priority": "critical",
+    "type": "code"
+   },
+   {
+    "content": "ModuleNotFoundError: No module named 'langchain_community'",
+    "priority": "critical",
+    "type": "error"
+   },
+   {
+    "content": "app.py",
+    "priority": "high",
+    "type": "file"
+   }
+  ]
+ },
+ "warnings": [],
+ "model": "nvidia/nemotron-3.5-super-vl:free"
+}

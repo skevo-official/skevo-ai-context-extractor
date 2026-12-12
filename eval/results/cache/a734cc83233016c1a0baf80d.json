@@ -1,0 +1,15 @@
+{
+ "raw": {
+  "image_quality": null,
+  "description": "",
+  "text": "{\n  \"image_quality\": \"clear\",\n  \"code\": \"config.js\\n\\nfunction parseConfig(raw) {\\n    const cfg = JSON.parse(raw);\\n    if (!cfg.port) {\\n        throw new Error(\\\"missing port\\\");\\n    }\\n    return normalize(cfg, {\\n        strict: true,\\n        defaults: { host: \\\"local\\\"\\n\"\n  },\n  \"language\": \"javascript\",\n  \"text\": \"config.js\",\n  \"uncertain\": [],\n  \"description\": \"A JavaScript code snippet showing a parseConfig function that parses JSON and validates a port field.\",\n  \"important\": [\n    {\n      \"content\": \"function parseConfig(raw) {\",\n      \"priority\": \"critical\",\n      \"type\": \"code\"\n    },\n    {\n      \"content\": \"throw new Error(\\\"missing port\\\");\",\n      \"priority\": \"high\",\n      \"type\": \"code\"\n    },\n    {\n      \"content\": \"return normalize(cfg, {\",\n      \"priority\": \"high\",\n      \"type\": \"code\"\n    },\n    {\n      \"content\": \"defaults: { host: \\\"local\\\"\",\n      \"priority\": \"medium\",\n      \"type\": \"code\"\n    }\n  ]\n}",
+  "code": "",
+  "language": null,
+  "uncertain": [],
+  "important": []
+ },
+ "warnings": [
+  "model_output_not_json"
+ ],
+ "model": "nvidia/nemotron-3.5-super-vl:free"
+}

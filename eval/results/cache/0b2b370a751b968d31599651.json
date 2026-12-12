@@ -1,0 +1,24 @@
+{
+ "raw": {
+  "image_quality": null,
+  "description": "A screenshot of a Python code editor showing a syntax error traceback. The code attempts to import `MyRPCLoader` from `langchain_community.document_loaders`, but the module cannot be found.",
+  "text": "from langchain_community.document_loaders import MyRPCLoader\ndef load(path):\n    loader = MyRPCLoader(path)\n    return loader.load()\n\n# python test.py\nTraceback (most recent call last):\n  File \"test.py\", line 1, in <module>\nModuleNotFoundError: No module named 'langchain_community'",
+  "code": "from langchain_community.document_loaders import MyRPCLoader\ndef load(path):\n    loader = MyRPCLoader(path)\n    return loader.load()\n\n# python test.py\nTraceback (most recent call last):\n  File \"test.py\", line 1, in <module>\nModuleNotFoundError: No module named 'langchain_community'",
+  "language": "python",
+  "uncertain": [],
+  "important": [
+   {
+    "content": "from langchain_community.document_loaders import MyRPCLoader",
+    "priority": "critical",
+    "type": "code"
+   },
+   {
+    "content": "ModuleNotFoundError: No module named 'langchain_community'",
+    "priority": "critical",
+    "type": "error"
+   }
+  ]
+ },
+ "warnings": [],
+ "model": "nvidia/nemotron-3.5-super-vl:free"
+}

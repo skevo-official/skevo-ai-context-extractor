@@ -1,0 +1,39 @@
+{
+ "raw": {
+  "image_quality": null,
+  "description": "A screenshot of Python code and a traceback showing a ModuleNotFoundError for 'langchain_community'.",
+  "text": "from langchain_community.document_loaders import PyPDFLoader\ndef load_pdf(path):\n    loader = PyPDFLoader(path)\n    return loader.load()\n# execution flow\nTraceback (most recent call last):\n  File \"test.py\", line 5, in <module>\nModuleNotFoundError: No module named 'langchain_community'",
+  "code": "from langchain_community.document_loaders import PyPDFLoader\ndef load_pdf(path):\n    loader = PyPDFLoader(path)\n    return loader.load()\n# execution flow\nTraceback (most recent call last):\n  File \"test.py\", line 5, in <module>\nModuleNotFoundError: No module named 'langchain_community'",
+  "language": "python",
+  "uncertain": [],
+  "important": [
+   {
+    "content": "ModuleNotFoundError: No module named 'langchain_community'",
+    "priority": "critical",
+    "type": "error"
+   },
+   {
+    "content": "from langchain_community.document_loaders import PyPDFLoader",
+    "priority": "high",
+    "type": "code_reference"
+   },
+   {
+    "content": "def load_pdf(path):",
+    "priority": "high",
+    "type": "function"
+   },
+   {
+    "content": "loader = PyPDFLoader(path)",
+    "priority": "medium",
+    "type": "code_reference"
+   },
+   {
+    "content": "return loader.load()",
+    "priority": "medium",
+    "type": "code_reference"
+   }
+  ]
+ },
+ "warnings": [],
+ "model": "nvidia/nemotron-3.5-super-vl:free"
+}

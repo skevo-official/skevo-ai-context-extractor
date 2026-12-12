@@ -1,0 +1,15 @@
+node_modules
+.next
+.env
+.env.*
+!.env.example
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+
+# logs, test coverage, OS/editor clutter
+*.log
+npm-debug.log*
+coverage/
+.DS_Store
+Thumbs.db

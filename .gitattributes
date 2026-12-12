@@ -1,0 +1,4 @@
+# Keep text byte-identical on every platform (eval ground truth must stay exact).
+* text=auto eol=lf
+*.png binary
+*.ps1 text eol=lf

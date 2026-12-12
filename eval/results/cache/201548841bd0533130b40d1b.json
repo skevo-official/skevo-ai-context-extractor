@@ -1,0 +1,39 @@
+{
+ "raw": {
+  "image_quality": "blurry",
+  "description": "A screenshot of Python code attempting to import langchain_community and load a PDF, followed by an execution flow block and a ModuleNotFoundError.",
+  "text": "",
+  "code": "import os\nfrom langchain_community.document_loaders import PyPDFLoader\ndef load_pdf(path):\n    loader = PyPDFLoader(path)\n    return loader.load()\n# execution flow\nfilepath = os.getcwd()\nfile = \"test.pdf\", file = os.path.join(filepath)\nModuleNotFoundError: No module named 'langchain_community'",
+  "language": "python",
+  "uncertain": [
+   {
+    "excerpt": "from langchain_community.document_loaders import PyPDFLoader",
+    "reason": "text is blurry and may contain missed characters"
+   },
+   {
+    "excerpt": "file = \"test.pdf\", file = os.path.join(filepath)",
+    "reason": "text is blurry and may contain missed characters"
+   },
+   {
+    "excerpt": "ModuleNotFoundError: No module named 'langchain_community'",
+    "reason": "text is blurry and may contain missed characters"
+   }
+  ],
+  "important": [
+   {
+    "content": "from langchain_community.document_loaders import PyPDFLoader",
+    "priority": "critical",
+    "type": "code"
+   },
+   {
+    "content": "ModuleNotFoundError: No module named 'langchain_community'",
+    "priority": "critical",
+    "type": "error"
+   }
+  ]
+ },
+ "warnings": [
+  "uncertain_segments_present"
+ ],
+ "model": "nvidia/nemotron-3.5-super-vl:free"
+}

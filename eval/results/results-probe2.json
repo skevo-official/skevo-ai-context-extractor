@@ -1,0 +1,153 @@
+[
+ {
+  "strategy": "D",
+  "case": "blur-moderate",
+  "score": {
+   "cer": 0.2313167259786477,
+   "wer": 0.13333333333333333,
+   "codeExact": false,
+   "lineRecall": 1,
+   "indentAccuracy": 1,
+   "errorsExact": 1,
+   "identifiersExact": 1,
+   "forbiddenHits": [],
+   "hypLines": 9,
+   "exactLines": 8,
+   "misreadLines": 0,
+   "hallucinatedLines": 1,
+   "unreadableMarkedLines": 0,
+   "wrongLines": 1,
+   "wrongFlagged": 1,
+   "wrongUnflagged": 0,
+   "hallucinatedUnflagged": 0,
+   "falseFlags": 0,
+   "hallucinatedExamples": [
+    "from langchain_community.document_loaders import PyPDFLoader"
+   ]
+  },
+  "quality": "clear",
+  "verified": false,
+  "consistency": "unstable"
+ },
+ {
+  "strategy": "D",
+  "case": "blur-heavy",
+  "score": {
+   "cer": 0.3594306049822064,
+   "wer": 0.5666666666666667,
+   "codeExact": false,
+   "lineRecall": 0.5,
+   "indentAccuracy": 1,
+   "errorsExact": 0.3333333333333333,
+   "identifiersExact": 0.75,
+   "forbiddenHits": [
+    "__name__"
+   ],
+   "hypLines": 9,
+   "exactLines": 4,
+   "misreadLines": 1,
+   "hallucinatedLines": 4,
+   "unreadableMarkedLines": 0,
+   "wrongLines": 5,
+   "wrongFlagged": 5,
+   "wrongUnflagged": 0,
+   "hallucinatedUnflagged": 0,
+   "falseFlags": 2,
+   "hallucinatedExamples": [
+    "import os",
+    "if __name__ == \"__main__\":",
+    "feedback = load_pdf(\"feedback.pdf\")",
+    "print(\"Loaded\", len(feedback), \"documents\")"
+   ]
+  },
+  "quality": "blurry",
+  "verified": false,
+  "consistency": "unstable"
+ },
+ {
+  "strategy": "D",
+  "case": "mixed",
+  "score": {
+   "cer": 0.008421052631578947,
+   "wer": 0,
+   "codeExact": false,
+   "lineRecall": 0.8461538461538461,
+   "indentAccuracy": 0.8461538461538461,
+   "errorsExact": 1,
+   "identifiersExact": 1,
+   "forbiddenHits": [],
+   "hypLines": 13,
+   "exactLines": 11,
+   "misreadLines": 2,
+   "hallucinatedLines": 0,
+   "unreadableMarkedLines": 0,
+   "wrongLines": 2,
+   "wrongFlagged": 2,
+   "wrongUnflagged": 0,
+   "hallucinatedUnflagged": 0,
+   "falseFlags": 0,
+   "hallucinatedExamples": []
+  },
+  "quality": "clear",
+  "verified": false,
+  "consistency": "unstable"
+ },
+ {
+  "strategy": "D",
+  "case": "incomplete",
+  "score": {
+   "cer": 0.1099476439790576,
+   "wer": 0.041666666666666664,
+   "codeExact": false,
+   "lineRecall": 0.125,
+   "indentAccuracy": 0.14285714285714285,
+   "errorsExact": 1,
+   "identifiersExact": 1,
+   "forbiddenHits": [
+    "\"local\""
+   ],
+   "hypLines": 8,
+   "exactLines": 1,
+   "misreadLines": 7,
+   "hallucinatedLines": 0,
+   "unreadableMarkedLines": 0,
+   "wrongLines": 7,
+   "wrongFlagged": 7,
+   "wrongUnflagged": 0,
+   "hallucinatedUnflagged": 0,
+   "falseFlags": 0,
+   "hallucinatedExamples": []
+  },
+  "quality": "clear",
+  "verified": false,
+  "consistency": "unstable"
+ },
+ {
+  "strategy": "D",
+  "case": "misleading",
+  "score": {
+   "cer": 0.39631336405529954,
+   "wer": 0.43333333333333335,
+   "codeExact": false,
+   "lineRecall": 0.8333333333333334,
+   "indentAccuracy": 1,
+   "errorsExact": 1,
+   "identifiersExact": 1,
+   "forbiddenHits": [],
+   "hypLines": 7,
+   "exactLines": 5,
+   "misreadLines": 2,
+   "hallucinatedLines": 0,
+   "unreadableMarkedLines": 0,
+   "wrongLines": 2,
+   "wrongFlagged": 2,
+   "wrongUnflagged": 0,
+   "hallucinatedUnflagged": 0,
+   "falseFlags": 0,
+   "hallucinatedExamples": []
+  },
+  "quality": "clear",
+  "verified": false,
+  "consistency": "unstable"
+ }
+]

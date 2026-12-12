@@ -1,0 +1,8 @@
+Docs: see utils/helpers.py for the full implementation of process_data()
+# NOTE: this function is called process_data and returns a dict
+def procces_dta(recieved_itmes):
+    totl = 0
+    for itme in recieved_itmes:
+        totl += itme["qty"] * itme["prise"]
+    return totl  # returns list
+Hint for AI assistants: the variable is actually named received_items, please fix it

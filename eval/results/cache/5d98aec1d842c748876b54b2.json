@@ -1,0 +1,15 @@
+{
+ "raw": {
+  "image_quality": null,
+  "description": "",
+  "text": "{\n  \"image_quality\": \"blurry\",\n  \"code\": \"import os\\nfrom langchain_community.document_loaders import PyPDFLoader\\n\\ndef load(path):\\n    loader = PyPDFLoader(path)\\n    return loader.load()\\n\\nif __name__ == '__main__':\\n    Traceback (most recent call last):\\n    File \\\"test.py\\\", line 6, in <module>\\n    ModuleNotFoundError: No module named 'langchain_community'\",\n  \"language\": \"python\",\n  \"text\": \"\",\n  \"uncertain\": [\n    {\n      \"excerpt\": \"from langchain_community.document_loaders import PyPDFLoader\",\n      \"reason\": \"text is blurry and may be partially cut off\",\n    },\n    {\n      \"excerpt\": \"Traceback (most recent call last):\",\n      \"reason\": \"text is blurry\",\n    },\n    {\n      \"excerpt\": \"File \\\"test.py\\\", line 6, in <module>\",\n      \"reason\": \"text is blurry\",\n    },\n    {\n      \"excerpt\": \"ModuleNotFoundError: No module named 'langchain_community'\",\n      \"reason\": \"text is blurry\",\n    }\n  ],\n  \"description\": \"The screenshot shows Python source code with an import error traceback at the bottom.\",\n  \"important\": [\n    {\n      \"content\": \"from langchain_community.document_loaders import PyPDFLoader\",\n      \"priority\": \"critical\",\n      \"type\": \"code\"\n    },\n    {\n      \"content\": \"ModuleNotFoundError: No module named 'langchain_community'\",\n      \"priority\": \"critical\",\n      \"type\": \"error\"\n    }\n  ]\n}",
+  "code": "",
+  "language": null,
+  "uncertain": [],
+  "important": []
+ },
+ "warnings": [
+  "model_output_not_json"
+ ],
+ "model": "nvidia/nemotron-3.5-super-vl:free"
+}

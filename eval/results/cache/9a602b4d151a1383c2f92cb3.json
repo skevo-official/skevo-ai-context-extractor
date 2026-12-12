@@ -1,0 +1,49 @@
+{
+ "raw": {
+  "image_quality": "clear",
+  "description": "A terminal screenshot showing a requirements.txt file and a failed pip install due to conflicting dependencies between fastapi and pydantic.",
+  "text": "",
+  "code": "requirements.txt\nfastapi==0.115.2\npydantic>=2.9,<3\nuvicorn[standard]==0.32.0\n\n$ pip install -r requirements.txt\nERROR: Cannot install fastapi==0.115.2 and pydantic>=2.9,<3 because these package versions have conflicting dependencies.\nERROR: ResolutionImpossible: for help visit https://pip.pypa.io/en/latest/topics/dependency-resolution/",
+  "language": null,
+  "uncertain": [],
+  "important": [
+   {
+    "content": "requirements.txt",
+    "priority": "high",
+    "type": "file"
+   },
+   {
+    "content": "fastapi==0.115.2",
+    "priority": "high",
+    "type": "dependency"
+   },
+   {
+    "content": "pydantic>=2.9,<3",
+    "priority": "high",
+    "type": "dependency"
+   },
+   {
+    "content": "uvicorn[standard]==0.32.0",
+    "priority": "high",
+    "type": "dependency"
+   },
+   {
+    "content": "$ pip install -r requirements.txt",
+    "priority": "high",
+    "type": "terminal_output"
+   },
+   {
+    "content": "ERROR: Cannot install fastapi==0.115.2 and pydantic>=2.9,<3 because these package versions have conflicting dependencies.",
+    "priority": "critical",
+    "type": "error"
+   },
+   {
+    "content": "ERROR: ResolutionImpossible: for help visit https://pip.pypa.io/en/latest/topics/dependency-resolution/",
+    "priority": "critical",
+    "type": "error"
+   }
+  ]
+ },
+ "warnings": [],
+ "model": "nvidia/nemotron-3.5-super-vl:free"
+}

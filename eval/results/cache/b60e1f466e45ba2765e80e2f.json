@@ -1,0 +1,44 @@
+{
+ "raw": {
+  "image_quality": "clear",
+  "description": "A screenshot of a JavaScript file named config.js showing a parseConfig function that parses JSON, validates a port field, and calls normalize with strict mode and defaults.",
+  "text": "config.js",
+  "code": "config.js\nfunction parseConfig(raw) {\nconst cfg = JSON.parse(raw);\nif (!cfg.port) {\nthrow new Error(\"missing port\");\n}\nreturn normalize(cfg, {\nstrict: true,\ndefaults: { host: \"local\"\n",
+  "language": "javascript",
+  "uncertain": [],
+  "important": [
+   {
+    "content": "config.js",
+    "priority": "high",
+    "type": "file"
+   },
+   {
+    "content": "function parseConfig(raw) {",
+    "priority": "critical",
+    "type": "code"
+   },
+   {
+    "content": "throw new Error(\"missing port\");",
+    "priority": "critical",
+    "type": "code"
+   },
+   {
+    "content": "return normalize(cfg, {",
+    "priority": "high",
+    "type": "code"
+   },
+   {
+    "content": "strict: true,",
+    "priority": "medium",
+    "type": "code"
+   },
+   {
+    "content": "defaults: { host: \"local\"",
+    "priority": "medium",
+    "type": "code"
+   }
+  ]
+ },
+ "warnings": [],
+ "model": "nvidia/nemotron-3.5-super-vl:free"
+}

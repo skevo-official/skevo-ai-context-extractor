@@ -1,0 +1,39 @@
+{
+ "raw": {
+  "image_quality": null,
+  "description": "A screenshot of a TypeScript Express server file and its terminal output showing a runtime TypeError when trying to read the 'id' property of undefined.",
+  "text": "// src/server.ts\nimport express from \"express\";\nimport { getUser } from \"./db/users\";\n\nconst app = express();\napp.get(\"/users/:id\", async (req, res) => {\n  const user = await getUser(Number(req.params.id));\n  res.json({ id: user.id, name: user.name });\n});\n\napp.listen(3000);\n\n$ npx tsx src/server.ts\nTypeError: Cannot read properties of undefined (reading 'id')\n    at /app/src/server.ts:8:24\n    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)",
+  "code": "// src/server.ts\nimport express from \"express\";\nimport { getUser } from \"./db/users\";\n\nconst app = express();\napp.get(\"/users/:id\", async (req, res) => {\n  const user = await getUser(Number(req.params.id));\n  res.json({ id: user.id, name: user.name });\n});\n\napp.listen(3000);\n\n$ npx tsx src/server.ts\nTypeError: Cannot read properties of undefined (reading 'id')\n    at /app/src/server.ts:8:24\n    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)",
+  "language": "typescript",
+  "uncertain": [],
+  "important": [
+   {
+    "content": "TypeError: Cannot read properties of undefined (reading 'id')",
+    "priority": "critical",
+    "type": "error"
+   },
+   {
+    "content": "src/server.ts",
+    "priority": "high",
+    "type": "file"
+   },
+   {
+    "content": "app.get(\"/users/:id\", async (req, res) => {",
+    "priority": "high",
+    "type": "code"
+   },
+   {
+    "content": "const user = await getUser(Number(req.params.id));",
+    "priority": "high",
+    "type": "code"
+   },
+   {
+    "content": "res.json({ id: user.id, name: user.name });",
+    "priority": "high",
+    "type": "code"
+   }
+  ]
+ },
+ "warnings": [],
+ "model": "nvidia/nemotron-3.5-super-vl:free"
+}

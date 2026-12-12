@@ -1,0 +1,44 @@
+{
+ "raw": {
+  "image_quality": null,
+  "description": "The screenshot shows a terminal session where a user attempts to install Python dependencies from a requirements.txt file containing fastapi, pydantic, and uvicorn versions. pip reports conflicting dependencies between fastapi==0.115.2 and pydantic>=2.9,<3, resulting in a ResolutionImpossible error.",
+  "text": "requirements.txt\nfastapi==0.115.2\npydantic>=2.9,<3\nuvicorn[standard]==0.32.0\n\n$ pip install -r requirements.txt\nERROR: Cannot install fastapi==0.115.2 and pydantic>=2.9,<3 because these package versions have conflicting dependencies.\nERROR: ResolutionImpossible: for help visit https://pip.pypa.io/en/latest/topics/dependency-resolution/",
+  "code": "$ pip install -r requirements.txt\nERROR: Cannot install fastapi==0.115.2 and pydantic>=2.9,<3 because these package versions have conflicting dependencies.\nERROR: ResolutionImpossible: for help visit https://pip.pypa.io/en/latest/topics/dependency-resolution/",
+  "language": "bash",
+  "uncertain": [],
+  "important": [
+   {
+    "content": "requirements.txt",
+    "priority": "high",
+    "type": "file"
+   },
+   {
+    "content": "fastapi==0.115.2",
+    "priority": "critical",
+    "type": "code"
+   },
+   {
+    "content": "pydantic>=2.9,<3",
+    "priority": "critical",
+    "type": "code"
+   },
+   {
+    "content": "uvicorn[standard]==0.32.0",
+    "priority": "high",
+    "type": "code"
+   },
+   {
+    "content": "ERROR: Cannot install fastapi==0.115.2 and pydantic>=2.9,<3 because these package versions have conflicting dependencies.",
+    "priority": "critical",
+    "type": "error"
+   },
+   {
+    "content": "ERROR: ResolutionImpossible: for help visit https://pip.pypa.io/en/latest/topics/dependency-resolution/",
+    "priority": "critical",
+    "type": "error"
+   }
+  ]
+ },
+ "warnings": [],
+ "model": "nvidia/nemotron-3.5-super-vl:free"
+}

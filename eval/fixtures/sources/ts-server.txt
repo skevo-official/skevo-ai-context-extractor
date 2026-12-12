@@ -1,0 +1,15 @@
+// src/server.ts
+import express from "express";
+import { getUser } from "./db/users";
+
+const app = express();
+app.get("/users/:id", async (req, res) => {
+  const user = await getUser(Number(req.params.id));
+  res.json({ id: user.id, name: user.name });
+});
+app.listen(3000);
+
+$ npx tsx src/server.ts
+TypeError: Cannot read properties of undefined (reading 'id')
+    at /app/src/server.ts:8:24
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)

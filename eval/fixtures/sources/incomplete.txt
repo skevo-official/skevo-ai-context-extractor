@@ -1,0 +1,9 @@
+config.js
+function parseConfig(raw) {
+  const cfg = JSON.parse(raw);
+  if (!cfg.port) {
+    throw new Error("missing port");
+  }
+  return normalize(cfg, {
+    strict: true,
+    defaults: { host: "local
