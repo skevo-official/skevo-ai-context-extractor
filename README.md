@@ -55,7 +55,7 @@ Full details: [docs/api-reference.md](docs/api-reference.md).
 | `npm run dev` | Start the development server |
 | `npm run build` / `npm start` | Production build and server |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Unit, route and regression tests (95 tests, OCR and model calls mocked, no network) |
+| `npm test` | Unit, route and regression tests (97 tests, OCR and model calls mocked, no network) |
 | `npm run eval` | Live accuracy eval against ground-truth screenshots. **Uses real model quota**; cached responses are reused |
 | `npm run eval:render` | Re-render the eval screenshots from their ground-truth text (Windows PowerShell) |
 

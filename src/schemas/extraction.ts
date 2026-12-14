@@ -36,7 +36,7 @@ export type ImportantItem = z.infer<typeof ImportantItemSchema>;
 
 export const ExtractedContentSchema = z.object({
   text: z.string(),
-  /** Verbatim transcription. U+FFFD marks characters the model could not read. */
+  /** OCR-derived code and terminal text; may contain recognition errors. */
   code: z.string(),
   language: z.string().nullable(),
   /** 1-based line numbers in `code` that are NOT verified (possibly misread). */

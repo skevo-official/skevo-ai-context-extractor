@@ -21,6 +21,7 @@ Deploy `ocr_service/Dockerfile` on a host that supports long-running Python cont
 |---|---|
 | `OCR_SERVICE_API_KEY` | A strong secret shared with the Next.js app |
 | `MAX_IMAGE_BYTES` | `4000000` |
+| `MAX_IMAGE_PIXELS` | `25000000` |
 | `OCR_LANG` | `en` (optional) |
 | `MAX_OCR_CHARACTERS` | `40000` (optional) |
 
@@ -66,6 +67,7 @@ Use a client timeout of at least 60 seconds. On Windows PowerShell, use `curl.ex
 | `503 ocr_not_configured` | Set `OCR_SERVICE_URL` and `OCR_SERVICE_API_KEY` in Next.js. |
 | `502 ocr_unreachable` / `504 ocr_timeout` | Check the OCR service URL, host networking, startup/model initialization, and OCR timeout. |
 | `502 ocr_auth_failed` | Ensure `OCR_SERVICE_API_KEY` matches on both services. |
+| `413 ocr_input_too_large` | The OCR service rejected the image size or decoded dimensions. |
 | `502 provider_auth_failed` | Check that the OpenRouter key is valid. |
 | `429 provider_rate_limited` / `502 provider_quota_exhausted` | Check OpenRouter quota or rate limits. Each request uses two model calls by default. |
 | `413 FUNCTION_PAYLOAD_TOO_LARGE` | The upload exceeds Vercel's 4.5 MB request limit. |
@@ -74,5 +76,5 @@ Use a client timeout of at least 60 seconds. On Windows PowerShell, use `curl.ex
 
 - The screenshot is sent to the configured Python OCR host. Only its extracted text and confidence are sent to OpenRouter.
 - The OpenRouter key is never sent to Python. The OCR service uses its own shared key and should not be exposed without authentication.
-- Neither service in this repository persists the screenshot or OCR text. Hosting providers' retention and logging policies still apply.
+- The app does not intentionally persist or log screenshots/OCR text. Multipart libraries and hosting platforms may temporarily buffer uploads; hosting providers' retention policies still apply.
 - On Vercel, mark secrets as **Sensitive**. Redeploy after changing configuration.

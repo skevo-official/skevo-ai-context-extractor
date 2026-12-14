@@ -41,7 +41,7 @@ export async function extractTextWithOcr(
     throw new ApiError(502, "ocr_unreachable", "Could not reach the Python OCR service.");
   }
 
-  if (response.status === 413) throw new ApiError(413, "file_too_large", "The OCR service rejected this image because it is too large.");
+  if (response.status === 413) throw new ApiError(413, "ocr_input_too_large", "The OCR service rejected this image because its size or dimensions are too large.");
   if (response.status === 415) throw new ApiError(415, "unsupported_image_type", "The OCR service does not support this image type.");
   if (response.status === 422) throw new ApiError(422, "no_content_extracted", "No readable text was found in the image.");
   if (response.status === 401 || response.status === 403)

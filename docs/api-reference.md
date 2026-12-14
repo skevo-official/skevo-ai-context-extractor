@@ -152,6 +152,7 @@ Messages are safe to show. They never contain secrets or the provider's raw resp
 | 401 | `missing_api_key` | No `Authorization: Bearer` or `x-api-key` header |
 | 401 | `invalid_api_key` | The key is not in `API_KEYS` |
 | 413 | `file_too_large` | The image is larger than `MAX_IMAGE_BYTES`. Bodies over Vercel's 4.5 MB platform limit are rejected by Vercel with `413 FUNCTION_PAYLOAD_TOO_LARGE` before reaching the app. |
+| 413 | `ocr_input_too_large` | The OCR service rejected the image size or decoded dimensions. |
 | 415 | `unsupported_content_type` | The request is not `multipart/form-data` |
 | 415 | `unsupported_image_type` | The file bytes are not PNG, JPEG or WEBP (GIF, PDF, text and so on) |
 | 422 | `no_content_extracted` | OCR or the text model found no readable text |

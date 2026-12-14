@@ -39,8 +39,9 @@ describe("parseModelJson", () => {
 
 describe("extractFromImage", () => {
   it("sends OCR text, not the uploaded image, to the text model", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit) => {
       if (String(input).endsWith("/ocr")) return Response.json({ text: "only this OCR text", confidence: 0.95 });
+      expect(init.method).toBe("POST");
       return new Response(JSON.stringify({ model: "m", choices: [{ message: { content: '{"text":"only this OCR text"}' }, finish_reason: "stop" }] }));
     });
     vi.stubGlobal("fetch", fetchMock);

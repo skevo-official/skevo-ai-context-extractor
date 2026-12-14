@@ -24,6 +24,7 @@ If either OCR variable is absent, extraction fails with `503 ocr_not_configured`
 | `OCR_LANG` | `en` | Python OCR service | PaddleOCR language selection. |
 | `MAX_OCR_CHARACTERS` | `40000` | Python OCR service | Caps extracted text sent to OpenRouter. Truncated results are marked partial and unverified. |
 | `MAX_IMAGE_BYTES` | `4000000` | Next.js and Python OCR service | Upload limit; keep below Vercel's 4.5 MB request limit. |
+| `MAX_IMAGE_PIXELS` | `25000000` | Python OCR service | Maximum decoded image area, protecting the OCR worker from oversized images. |
 | `RATE_LIMIT_PER_MIN` | `20` | Next.js | Requests per minute per API key, per server instance. |
 | `ALLOWED_ORIGINS` | `http://localhost:3000,https://www.skevo.in` | Next.js | Additional exact browser origins. The two defaults are always allowed. |
 | `CONSISTENCY_CHECK` | `always` | Next.js | `always`: two text-model passes; `auto`: skip the second pass for clear OCR; `off`: one pass. |

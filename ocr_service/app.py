@@ -16,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 
 logger = logging.getLogger("ocr-service")
 MAX_IMAGE_BYTES = int(os.getenv("MAX_IMAGE_BYTES", "4000000"))
+MAX_IMAGE_PIXELS = int(os.getenv("MAX_IMAGE_PIXELS", "25000000"))
 SUPPORTED_FORMATS = {"PNG", "JPEG", "WEBP"}
 inference_lock = Lock()
 
@@ -57,9 +58,13 @@ def recognize(image_bytes: bytes) -> OCRResponse:
         image = Image.open(BytesIO(image_bytes))
         if image.format not in SUPPORTED_FORMATS:
             raise HTTPException(status_code=415, detail="Only PNG, JPEG, and WEBP are supported.")
+        if image.width * image.height > MAX_IMAGE_PIXELS:
+            raise HTTPException(status_code=413, detail="Image dimensions are too large.")
         image_array = np.asarray(image.convert("RGB"))
     except UnidentifiedImageError as exc:
         raise HTTPException(status_code=415, detail="Unsupported image format.") from exc
+    except Image.DecompressionBombError as exc:
+        raise HTTPException(status_code=413, detail="Image dimensions are too large.") from exc
 
     try:
         with inference_lock:
@@ -111,7 +116,7 @@ async def ocr(
     configured_key = os.getenv("OCR_SERVICE_API_KEY", "")
     if not configured_key:
         raise HTTPException(status_code=503, detail="OCR service authentication is not configured.")
-    if not x_ocr_api_key or not hmac.compare_digest(x_ocr_api_key, configured_key):
+    if not x_ocr_api_key or not hmac.compare_digest(x_ocr_api_key.encode(), configured_key.encode()):
         raise HTTPException(status_code=401, detail="Invalid OCR service credentials.")
 
     image_bytes = await file.read(MAX_IMAGE_BYTES + 1)
