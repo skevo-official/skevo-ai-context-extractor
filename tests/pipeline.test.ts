@@ -6,6 +6,11 @@ import { runExtraction } from "../src/services/image-extractor";
 import { ExtractResponseSchema } from "../src/schemas/extraction";
 import type { ValidatedUpload } from "../src/utils/validation";
 
+vi.mock("../src/services/ocr", () => ({
+  extractTextWithOcr: vi.fn(),
+}));
+import { extractTextWithOcr } from "../src/services/ocr";
+
 describe("cleanContent", () => {
   it("never touches code", () => {
     const code = "def f():\n\treturn  1   \n\n\n\nx=2";
@@ -100,8 +105,11 @@ describe("runExtraction end to end (mocked model)", () => {
     options: { context_mode: "default", include_complete_extraction: true },
   };
   beforeEach(() => {
-    process.env.OCR_SERVICE_URL = "http://ocr.test";
-    process.env.OCR_SERVICE_API_KEY = "ocr-test-key";
+    vi.mocked(extractTextWithOcr).mockResolvedValue({
+      text: "Menu\nterminal\nterminal\nModuleNotFoundError: No module named 'langchain_community'",
+      confidence: 0.95,
+      truncated: false,
+    });
     process.env.OPENROUTER_API_KEY = "test-key";
     process.env.OPENROUTER_MODEL = "m";
   });
@@ -116,10 +124,7 @@ describe("runExtraction end to end (mocked model)", () => {
       uncertain: [],
       important: [{ content: "ModuleNotFoundError", priority: "critical", type: "error" }],
     };
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input).endsWith("/ocr")) return Response.json({ text: "Menu\nterminal\nterminal\nModuleNotFoundError: No module named 'langchain_community'", confidence: 0.95 });
-      return new Response(JSON.stringify({ model: "m", choices: [{ message: { content: JSON.stringify(model) }, finish_reason: "stop" }] }));
-    }));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ model: "m", choices: [{ message: { content: JSON.stringify(model) }, finish_reason: "stop" }] }))));
     const r = await runExtraction(upload, "id");
     expect(ExtractResponseSchema.safeParse(r).success).toBe(true);
     expect(r.complete_extraction?.text).toBe(model.text);

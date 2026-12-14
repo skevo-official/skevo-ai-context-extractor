@@ -72,7 +72,11 @@ export function guard(req: Request): string {
 }
 
 // ---- CORS ---------------------------------------------------------------
-const DEFAULT_ALLOWED_ORIGINS = ["http://localhost:3000", "https://www.skevo.in"];
+const DEFAULT_ALLOWED_ORIGINS = [
+  "http://localhost:3000",
+  "https://www.skevo.in",
+  "https://skevo-ai-context-extractor.vercel.app",
+];
 
 export function corsHeaders(req: Request): Record<string, string> {
   const allowed = [

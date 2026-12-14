@@ -3,6 +3,11 @@ import { extractFromImage, parseModelJson, runExtraction } from "../src/services
 import { ExtractResponseSchema } from "../src/schemas/extraction";
 import type { ValidatedUpload } from "../src/utils/validation";
 
+vi.mock("../src/services/ocr", () => ({
+  extractTextWithOcr: vi.fn(),
+}));
+import { extractTextWithOcr } from "../src/services/ocr";
+
 const upload: ValidatedUpload = {
   bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]),
   mime: "image/png",
@@ -13,14 +18,12 @@ function modelSays(content: string, finish = "stop") {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input).endsWith("/ocr")) return Response.json({ text: "OCR extracted test input", confidence: 0.95 });
       return new Response(JSON.stringify({ model: "m", choices: [{ message: { content }, finish_reason: finish }] }));
     }),
   );
 }
 beforeEach(() => {
-  process.env.OCR_SERVICE_URL = "http://ocr.test";
-  process.env.OCR_SERVICE_API_KEY = "ocr-test-key";
+  vi.mocked(extractTextWithOcr).mockResolvedValue({ text: "OCR extracted test input", confidence: 0.95, truncated: false });
   process.env.OPENROUTER_API_KEY = "test-key";
   process.env.OPENROUTER_MODEL = "m";
 });
@@ -39,8 +42,8 @@ describe("parseModelJson", () => {
 
 describe("extractFromImage", () => {
   it("sends OCR text, not the uploaded image, to the text model", async () => {
+    vi.mocked(extractTextWithOcr).mockResolvedValueOnce({ text: "only this OCR text", confidence: 0.95, truncated: false });
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit) => {
-      if (String(input).endsWith("/ocr")) return Response.json({ text: "only this OCR text", confidence: 0.95 });
       expect(init.method).toBe("POST");
       return new Response(JSON.stringify({ model: "m", choices: [{ message: { content: '{"text":"only this OCR text"}' }, finish_reason: "stop" }] }));
     });
@@ -56,10 +59,8 @@ describe("extractFromImage", () => {
 
   it("marks capped OCR output partial and its code unverified", async () => {
     const model = JSON.stringify({ text: "", code: "x = 1", language: "python", uncertain: [] });
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input).endsWith("/ocr")) return Response.json({ text: "x = 1", confidence: 0.99, truncated: true });
-      return new Response(JSON.stringify({ model: "m", choices: [{ message: { content: model }, finish_reason: "stop" }] }));
-    }));
+    vi.mocked(extractTextWithOcr).mockResolvedValueOnce({ text: "x = 1", confidence: 0.99, truncated: true });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ model: "m", choices: [{ message: { content: model }, finish_reason: "stop" }] }))));
     const result = await runExtraction(upload, "r");
     expect(result.metadata.processing_status).toBe("partial");
     expect(result.metadata.warnings).toContain("ocr_text_truncated");

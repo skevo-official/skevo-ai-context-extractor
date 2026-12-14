@@ -9,6 +9,11 @@ import { runExtraction } from "../src/services/image-extractor";
 import { ExtractResponseSchema } from "../src/schemas/extraction";
 import type { ValidatedUpload } from "../src/utils/validation";
 
+vi.mock("../src/services/ocr", () => ({
+  extractTextWithOcr: vi.fn(),
+}));
+import { extractTextWithOcr } from "../src/services/ocr";
+
 type Pair = { primary: unknown; probe: unknown; truth: string };
 const cases = data.cases as Record<string, Pair>;
 const upload: ValidatedUpload = {
@@ -19,8 +24,6 @@ const upload: ValidatedUpload = {
 const reply = (o: unknown) => new Response(JSON.stringify({ model: "m", choices: [{ message: { content: JSON.stringify(o) }, finish_reason: "stop" }] }));
 
 beforeEach(() => {
-  process.env.OCR_SERVICE_URL = "http://ocr.test";
-  process.env.OCR_SERVICE_API_KEY = "ocr-test-key";
   process.env.OPENROUTER_API_KEY = "test-key";
   process.env.OPENROUTER_MODEL = "m";
 });
@@ -29,10 +32,10 @@ afterEach(() => vi.unstubAllGlobals());
 async function run(name: string) {
   const c = cases[name];
   const confidence = name.startsWith("blur") ? 0.4 : 0.95;
+  vi.mocked(extractTextWithOcr).mockResolvedValue({ text: c.truth, confidence, truncated: false });
   vi.stubGlobal(
     "fetch",
     vi.fn()
-      .mockResolvedValueOnce(Response.json({ text: c.truth, confidence }))
       .mockResolvedValueOnce(reply(c.primary))
       .mockResolvedValueOnce(reply(c.probe)),
   );

@@ -1,7 +1,7 @@
 /**
  * Live extraction eval against ground-truth fixtures.
  *   npm run eval            -> runs OCR-first, text-only strategies (current cache entries are reused)
- * Requires OPENROUTER_API_KEY and the Python OCR service to be configured.
+ * Requires OPENROUTER_API_KEY; OCR runs locally using the bundled English model.
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -22,7 +22,7 @@ import { V1_SYSTEM_PROMPT, V1_USER_PROMPT } from "./baseline-prompt";
 
 const ROOT = join(process.cwd(), "eval");
 const CACHE = join(ROOT, "results", "cache");
-const PIPELINE_VERSION = "paddleocr-openrouter-text-v1";
+const PIPELINE_VERSION = "tesseractjs-eng-openrouter-text-v1";
 mkdirSync(CACHE, { recursive: true });
 
 interface Case {
@@ -63,7 +63,6 @@ let liveCalls = 0;
 async function cachedExtract(img: Uint8Array, system: string, user: string, temperature: number, sample = 1): Promise<RawExtraction | "failed"> {
   const h = createHash("sha256")
     .update(PIPELINE_VERSION)
-    .update(process.env.OCR_LANG ?? "en")
     .update(system)
     .update(user)
     .update(String(temperature))
@@ -94,8 +93,7 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const results: { strategy: string; case: string; score: CaseScore | null; quality: string; verified: boolean | null; consistency: string }[] = [];
 
 async function main() {
-  if (!offline && (!getOpenRouterConfig().apiKey || !process.env.OCR_SERVICE_URL || !process.env.OCR_SERVICE_API_KEY))
-    throw new Error("Set OPENROUTER_API_KEY, OCR_SERVICE_URL, and OCR_SERVICE_API_KEY");
+  if (!offline && !getOpenRouterConfig().apiKey) throw new Error("Set OPENROUTER_API_KEY");
   for (const s of STRATEGIES) {
     if (only.length && !only.includes(s.id)) continue;
     for (const c of cases) {
@@ -129,7 +127,7 @@ function report(): string {
   const out: string[] = [
     "# Extraction eval report",
     "",
-    "Pipeline: Python PaddleOCR followed by text-only OpenRouter analysis. Source images are sent to the OCR service, never to OpenRouter.",
+    "Pipeline: in-process Tesseract.js English OCR followed by text-only OpenRouter analysis. Source images are not sent to OpenRouter.",
     `Model: ${getOpenRouterConfig().model}`,
     "",
   ];

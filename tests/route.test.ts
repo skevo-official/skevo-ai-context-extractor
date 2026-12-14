@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "../app/api/v1/extract/route";
 import { GET } from "../app/api/v1/health/route";
+import { OPTIONS as OCR_OPTIONS, POST as OCR_POST } from "../app/ocr/route";
 import { rateLimit, resetRateLimits } from "../src/utils/security";
+
+vi.mock("../src/services/ocr", () => ({
+  extractTextWithOcr: vi.fn(),
+}));
+import { extractTextWithOcr } from "../src/services/ocr";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 
@@ -15,21 +21,49 @@ function request(opts: { key?: string; header?: "bearer" | "x-api-key"; file?: U
 }
 const modelSays = (obj: unknown) =>
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-    if (String(input).endsWith("/ocr")) return Response.json({ text: "hello", confidence: 0.95 });
     return new Response(JSON.stringify({ model: "m", choices: [{ message: { content: JSON.stringify(obj) }, finish_reason: "stop" }] }));
   }));
 
 beforeEach(() => {
   process.env.API_KEYS = "good-key,other-key";
-  process.env.OCR_SERVICE_URL = "http://ocr.test";
-  process.env.OCR_SERVICE_API_KEY = "ocr-test-key";
+  vi.mocked(extractTextWithOcr).mockResolvedValue({ text: "hello", confidence: 0.95, truncated: false });
   process.env.OPENROUTER_API_KEY = "test-key";
   process.env.OPENROUTER_MODEL = "m";
   resetRateLimits();
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-  for (const k of ["API_KEYS", "OCR_SERVICE_URL", "OCR_SERVICE_API_KEY", "OPENROUTER_API_KEY", "OPENROUTER_MODEL", "RATE_LIMIT_PER_MIN", "MAX_IMAGE_BYTES", "ALLOWED_ORIGINS"]) delete process.env[k];
+  for (const k of ["API_KEYS", "OPENROUTER_API_KEY", "OPENROUTER_MODEL", "RATE_LIMIT_PER_MIN", "MAX_IMAGE_BYTES", "MAX_IMAGE_PIXELS", "MAX_OCR_CHARACTERS", "ALLOWED_ORIGINS"]) delete process.env[k];
+});
+
+describe("POST /ocr", () => {
+  it("authenticates, extracts text locally and returns the OCR result", async () => {
+    const r = await OCR_POST(request({ key: "good-key" }));
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({
+      success: true,
+      text: "hello",
+      confidence: 0.95,
+      truncated: false,
+    });
+    expect(extractTextWithOcr).toHaveBeenCalledOnce();
+  });
+
+  it("rejects requests without an API key", async () => {
+    const r = await OCR_POST(request());
+    expect(r.status).toBe(401);
+    expect((await r.json()).error.code).toBe("missing_api_key");
+  });
+
+  it("answers CORS preflight for the deployed Vercel origin", () => {
+    const req = new Request("https://skevo-ai-context-extractor.vercel.app/ocr", {
+      method: "OPTIONS",
+      headers: { origin: "https://skevo-ai-context-extractor.vercel.app" },
+    });
+    const r = OCR_OPTIONS(req);
+    expect(r.status).toBe(204);
+    expect(r.headers.get("access-control-allow-origin")).toBe("https://skevo-ai-context-extractor.vercel.app");
+  });
 });
 
 describe("auth", () => {
@@ -81,23 +115,17 @@ describe("validation through the route", () => {
 
 describe("provider failures through the route", () => {
   it("OpenRouter 500 -> 502 with no provider details", async () => {
-    vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(Response.json({ text: "hello", confidence: 0.95 }))
-      .mockResolvedValue(new Response("internal secret stack", { status: 500 })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("internal secret stack", { status: 500 })));
     const r = await POST(request({ key: "good-key" }));
     expect(r.status).toBe(502);
     expect(JSON.stringify(await r.json())).not.toContain("secret");
   });
   it("OpenRouter 429 -> 429", async () => {
-    vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(Response.json({ text: "hello", confidence: 0.95 }))
-      .mockResolvedValue(new Response("{}", { status: 429 })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 429 })));
     expect((await POST(request({ key: "good-key" }))).status).toBe(429);
   });
   it("malformed model response -> 502", async () => {
-    vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(Response.json({ text: "hello", confidence: 0.95 }))
-      .mockResolvedValue(new Response("<html>", { status: 200 })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html>", { status: 200 })));
     expect((await POST(request({ key: "good-key" }))).status).toBe(502);
   });
   it("provider not configured -> 503", async () => {
@@ -129,7 +157,7 @@ describe("rate limiting", () => {
 });
 
 describe("response hygiene", () => {
-  it.each(["http://localhost:3000", "https://www.skevo.in"])("allows CORS for %s by default", async (origin) => {
+  it.each(["http://localhost:3000", "https://www.skevo.in", "https://skevo-ai-context-extractor.vercel.app"])("allows CORS for %s by default", async (origin) => {
     delete process.env.ALLOWED_ORIGINS;
     modelSays({ text: "x" });
     const req = request({ key: "good-key" });
@@ -153,6 +181,6 @@ describe("response hygiene", () => {
   });
   it("health works without auth", async () => {
     const r = GET();
-    expect((await r.json()).status).toBe("ok");
+    expect(await r.json()).toMatchObject({ status: "ok", ocr_configured: true });
   });
 });

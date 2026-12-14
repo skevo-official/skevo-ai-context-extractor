@@ -3,7 +3,7 @@ import type { ExtractResponse, ImportantItem } from "../schemas/extraction";
 import { callOpenRouterText, isOpenRouterConfigured } from "../providers/openrouter";
 import type { ValidatedUpload } from "../utils/validation";
 import { ApiError } from "../utils/validation";
-import { extractTextWithOcr, type OcrResult } from "./ocr-client";
+import { extractTextWithOcr, type OcrResult } from "./ocr";
 import { cleanContent } from "./content-cleaner";
 import { identifyImportance } from "./importance";
 import { buildOptimizedContext } from "./context-optimizer";

@@ -9,6 +9,6 @@ export function GET() {
     service: "ai-context-extractor",
     version: "v1",
     provider_configured: isOpenRouterConfigured(),
-    ocr_configured: Boolean(process.env.OCR_SERVICE_URL?.trim() && process.env.OCR_SERVICE_API_KEY?.trim()),
+    ocr_configured: true,
   });
 }

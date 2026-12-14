@@ -4,7 +4,7 @@ Base path: `/api/v1`. All responses are JSON and carry `Cache-Control: no-store`
 
 ## Authentication
 
-`POST /api/v1/extract` requires one of the keys configured in `API_KEYS`, sent either way:
+`POST /ocr` and `POST /api/v1/extract` require one of the keys configured in `API_KEYS`, sent either way:
 
 ```
 Authorization: Bearer <key>
@@ -21,7 +21,29 @@ No authentication.
 { "status": "ok", "service": "ai-context-extractor", "version": "v1", "provider_configured": true, "ocr_configured": true }
 ```
 
-`provider_configured` reports whether `OPENROUTER_API_KEY` is set. `ocr_configured` reports whether `OCR_SERVICE_URL` and `OCR_SERVICE_API_KEY` are set. Extraction requires both.
+`provider_configured` reports whether `OPENROUTER_API_KEY` is set. `ocr_configured` is true because Tesseract.js and its English model are bundled with the app. `/ocr` requires only `API_KEYS`; `/api/v1/extract` also requires the OpenRouter key.
+
+## POST /ocr
+
+Runs image OCR inside the Next.js Node.js runtime and returns text without calling OpenRouter.
+
+### Request
+
+`Content-Type: multipart/form-data`. Send one PNG, JPEG or WEBP image in the `file` (or `image`) field. The upload is limited by `MAX_IMAGE_BYTES` (4,000,000 bytes by default) and decoded image area by `MAX_IMAGE_PIXELS` (25,000,000 pixels by default). This endpoint uses the same API-key authentication, rate limiting, and CORS policy as `/api/v1/extract`.
+
+### Success response (200)
+
+```json
+{
+  "success": true,
+  "request_id": "efc86bd1-5067-4465-bc75-1b396ec36f66",
+  "text": "recognized text from the image",
+  "confidence": 0.93,
+  "truncated": false
+}
+```
+
+`confidence` is Tesseract's recognition score normalized to the 0–1 range. It is not a visual blur assessment. `truncated` is true if the result reached the `MAX_OCR_CHARACTERS` limit.
 
 ## POST /api/v1/extract
 
@@ -35,7 +57,7 @@ No authentication.
 | `context_mode` | no | `default` (the only mode in v1) | `default` |
 | `include_complete_extraction` | no | `false` omits `complete_extraction`. Any other value keeps it. | included |
 
-One request is one screenshot. The Next.js API sends its image to the configured Python OCR service, then sends only OCR text to OpenRouter. By default, OpenRouter makes two text-only calls for consistency checking; its quota counts both.
+One request is one screenshot. The Next.js API performs OCR locally, then sends only OCR text to OpenRouter. By default, OpenRouter makes two text-only calls for consistency checking; its quota counts both.
 
 ### Examples
 
@@ -152,7 +174,7 @@ Messages are safe to show. They never contain secrets or the provider's raw resp
 | 401 | `missing_api_key` | No `Authorization: Bearer` or `x-api-key` header |
 | 401 | `invalid_api_key` | The key is not in `API_KEYS` |
 | 413 | `file_too_large` | The image is larger than `MAX_IMAGE_BYTES`. Bodies over Vercel's 4.5 MB platform limit are rejected by Vercel with `413 FUNCTION_PAYLOAD_TOO_LARGE` before reaching the app. |
-| 413 | `ocr_input_too_large` | The OCR service rejected the image size or decoded dimensions. |
+| 413 | `image_dimensions_too_large` | Decoded image area exceeds `MAX_IMAGE_PIXELS` (for `/ocr`). |
 | 415 | `unsupported_content_type` | The request is not `multipart/form-data` |
 | 415 | `unsupported_image_type` | The file bytes are not PNG, JPEG or WEBP (GIF, PDF, text and so on) |
 | 422 | `no_content_extracted` | OCR or the text model found no readable text |
@@ -166,15 +188,10 @@ Messages are safe to show. They never contain secrets or the provider's raw resp
 | 502 | `provider_error` | Other provider HTTP error (after one retry for 502/503/504) |
 | 502 | `provider_unreachable` | Network failure reaching the provider |
 | 502 | `provider_bad_response` | The provider returned invalid JSON or empty content |
-| 502 | `ocr_unreachable` | The Python OCR service could not be reached |
-| 502 | `ocr_auth_failed` | The OCR service rejected its shared API key |
-| 502 | `ocr_bad_response` | The OCR service returned invalid JSON or a response that did not match its contract |
-| 502 | `ocr_error` | The Python OCR service returned an unexpected error |
+| 500 | `ocr_processing_failed` | The in-process OCR worker could not process the image |
 | 503 | `auth_not_configured` | `API_KEYS` is not set on the server (the service fails closed) |
 | 503 | `provider_not_configured` | `OPENROUTER_API_KEY` is not set on the server |
-| 503 | `ocr_not_configured` | `OCR_SERVICE_URL` or `OCR_SERVICE_API_KEY` is not set |
 | 504 | `provider_timeout` | An OpenRouter call exceeded `OPENROUTER_TIMEOUT_MS` or the overall deadline |
-| 504 | `ocr_timeout` | The Python OCR request exceeded `OCR_SERVICE_TIMEOUT_MS` |
 | 504 | `timeout` | The 55 s request deadline was exceeded |
 
 ### Rate limits
@@ -185,4 +202,4 @@ Messages are safe to show. They never contain secrets or the provider's raw resp
 
 ## CORS
 
-`http://localhost:3000` and `https://www.skevo.in` are allowed by default. Add further exact origins with `ALLOWED_ORIGINS=https://a.example,https://b.example`; responses to requests whose `Origin` exactly matches an allowed entry get `Access-Control-Allow-Origin`, and `OPTIONS` preflight answers `204` with allowed methods `POST, OPTIONS` and headers `authorization, x-api-key, content-type`. Other origins get no CORS headers, so browsers block them. `/api/v1/health` sends no CORS headers.
+`http://localhost:3000`, `https://www.skevo.in`, and `https://skevo-ai-context-extractor.vercel.app` are allowed by default. Add further exact origins with `ALLOWED_ORIGINS=https://a.example,https://b.example`; responses to requests whose `Origin` exactly matches an allowed entry get `Access-Control-Allow-Origin`, and `OPTIONS` preflight answers `204` with allowed methods `POST, OPTIONS` and headers `authorization, x-api-key, content-type`. Other origins get no CORS headers, so browsers block them. `/api/v1/health` sends no CORS headers.

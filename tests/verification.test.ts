@@ -3,6 +3,11 @@ import { RawExtractionSchema, runExtraction, shouldProbe, verifyExtraction } fro
 import { ExtractResponseSchema } from "../src/schemas/extraction";
 import type { ValidatedUpload } from "../src/utils/validation";
 
+vi.mock("../src/services/ocr", () => ({
+  extractTextWithOcr: vi.fn(),
+}));
+import { extractTextWithOcr } from "../src/services/ocr";
+
 const raw = (o: Record<string, unknown>) => RawExtractionSchema.parse(o);
 const upload: ValidatedUpload = {
   bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]),
@@ -15,19 +20,17 @@ function modelSequence(...outputs: unknown[]) {
   const bodies: Record<string, unknown>[] = [];
   const confidence = typeof outputs[outputs.length - 1] === "number" ? Number(outputs.pop()) : 0.95;
   const f = vi.fn(async (url: string, init: RequestInit) => {
-    if (url.endsWith("/ocr")) return Response.json({ text: CLEAR_CODE, confidence });
     bodies.push(JSON.parse(init.body as string));
     const o = outputs[Math.min(bodies.length - 1, outputs.length - 1)];
     if (o instanceof Response) return o;
     return new Response(JSON.stringify({ model: "m", choices: [{ message: { content: JSON.stringify(o) }, finish_reason: "stop" }] }));
   });
+  vi.mocked(extractTextWithOcr).mockResolvedValue({ text: CLEAR_CODE, confidence, truncated: false });
   vi.stubGlobal("fetch", f);
   return { f, bodies };
 }
 
 beforeEach(() => {
-  process.env.OCR_SERVICE_URL = "http://ocr.test";
-  process.env.OCR_SERVICE_API_KEY = "ocr-test-key";
   process.env.OPENROUTER_API_KEY = "test-key";
   process.env.OPENROUTER_MODEL = "m";
 });
@@ -107,27 +110,27 @@ describe("runExtraction verification wiring", () => {
   it("default mode probes every image, even ones the model calls clear", async () => {
     const { f } = modelSequence({ image_quality: "clear", code: CLEAR_CODE });
     const r = await runExtraction(upload, "r");
-    expect(f).toHaveBeenCalledTimes(3);
+    expect(f).toHaveBeenCalledTimes(2);
     expect(r.metadata.verification).toMatchObject({ code_verified: true, consistency_check: "stable" });
   });
   it("auto mode: clear image with no doubts makes a single call and is verified", async () => {
     process.env.CONSISTENCY_CHECK = "auto";
     const { f } = modelSequence({ image_quality: "clear", code: CLEAR_CODE });
     const r = await runExtraction(upload, "r");
-    expect(f).toHaveBeenCalledTimes(2);
+    expect(f).toHaveBeenCalledTimes(1);
     expect(r.metadata.verification).toMatchObject({ code_verified: true, consistency_check: "not_run", image_quality: "clear" });
   });
   it("CONSISTENCY_CHECK=off makes a single call; a clear self-assessment alone still verifies", async () => {
     process.env.CONSISTENCY_CHECK = "off";
     const { f } = modelSequence({ image_quality: "clear", code: CLEAR_CODE });
     const r = await runExtraction(upload, "r");
-    expect(f).toHaveBeenCalledTimes(2);
+    expect(f).toHaveBeenCalledTimes(1);
     expect(r.metadata.verification?.consistency_check).toBe("not_run");
   });
   it("a failed probe does not fail the request", async () => {
     const { f } = modelSequence({ image_quality: "slightly_blurry", code: CLEAR_CODE }, new Response("{}", { status: 429 }));
     const r = await runExtraction(upload, "r");
-    expect(f).toHaveBeenCalledTimes(3);
+    expect(f).toHaveBeenCalledTimes(2);
     expect(r.metadata.verification?.consistency_check).toBe("failed");
     expect(r.metadata.verification?.code_verified).toBe(false);
   });

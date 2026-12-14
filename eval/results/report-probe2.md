@@ -1,6 +1,6 @@
 # Extraction eval report
 
-> Historical report from the retired image-to-vision pipeline. These metrics do not measure the current Python PaddleOCR + text-only OpenRouter pipeline. Run `npm run eval -- --probe-sample=2` with the OCR service configured to generate current results.
+> Historical report from the retired image-to-vision pipeline. These metrics do not measure the current in-process Tesseract.js + text-only OpenRouter pipeline. Run `npm run eval -- --probe-sample=2` to generate current results.
 
 Model: nvidia/nemotron-3.5-super-vl:free
 

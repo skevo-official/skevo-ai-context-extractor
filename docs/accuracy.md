@@ -21,11 +21,11 @@ Metrics (`eval/metrics.ts`, unit-tested in `tests/eval-metrics.test.ts`):
 - **Wrong lines shown as verified:** wrong lines that are neither in `uncertain_lines` nor covered by `code_verified=false`. **The target is 0.**
 - **Flag recall** (wrong lines that were flagged) and **false flags** (correct lines flagged).
 
-Run it with `npm run eval`. It needs `OPENROUTER_API_KEY` and a running Python OCR service (`OCR_SERVICE_URL`, `OCR_SERVICE_API_KEY`); live model calls use quota. Current-pipeline responses are cached in `eval/results/cache/`, so re-scoring those results costs nothing (`npm run eval -- --offline`). Cache keys include the OCR-pipeline version, so old vision-pipeline cache entries are not reused.
+Run it with `npm run eval`. It needs `OPENROUTER_API_KEY`; OCR runs locally using the bundled Tesseract.js English model, and live model calls use quota. Current-pipeline responses are cached in `eval/results/cache/`, so re-scoring those results costs nothing (`npm run eval -- --offline`). Cache keys include the OCR-pipeline version, so older pipeline entries are not reused.
 
 ## Historical vision-pipeline results (model `nvidia/nemotron-3.5-super-vl:free`, 2026-12-12)
 
-These results were measured before the OCR-first pipeline was introduced. They describe the retired image-to-vision-model flow and are **not accuracy claims for the current PaddleOCR + text-only OpenRouter pipeline**. Re-run the eval and establish a new baseline before relying on current accuracy.
+These results were measured before the OCR-first pipeline was introduced. They describe the retired image-to-vision-model flow and are **not accuracy claims for the current Tesseract.js + text-only OpenRouter pipeline**. Re-run the eval and establish a new baseline before relying on current accuracy.
 
 | Strategy | Wrong lines shown as verified | Hallucinated lines | Mean CER | Errors exact | False flags |
 |---|---|---|---|---|---|
@@ -40,17 +40,17 @@ A second, independent probe sample on the 5 cases with errors also showed 0 wron
 
 - **In the retired vision pipeline,** clear, slightly blurred and small-text screenshots were transcribed exactly and verified, with no false flags.
 - **In that pipeline,** the model still misread degraded or tricky images. Lower temperature alone did not fix this (strategy B still had 4 wrong lines shown as verified), and neither did the stricter prompt (C). The probe detected some disagreements so they were flagged instead of presented as fact (D).
-- **Historical failure modes found** (replayed by `tests/live-regressions.test.ts`; these cases test model-verification behavior, not PaddleOCR accuracy):
+- **Historical failure modes found** (replayed by `tests/live-regressions.test.ts`; these cases test model-verification behavior, not Tesseract.js accuracy):
   - On a moderately blurred image rated "clear", the model invented a traceback source line from Python convention.
   - Stack-trace indentation shrank from 4 spaces to 2.
   - Indentation was flattened, and a cut-off string was auto-closed (`"local` became `"local"`).
   - A hint's `received_items` was "corrected" to match the code's misspelling, and a double space was collapsed.
   - On a heavily blurred image, the model invented `import os`, an `if __name__` block, `feedback.pdf`, and (earlier) `MyRPCLoader` and `main.py`.
-- **Self-assessed quality was unreliable in the retired vision flow.** The current API derives its quality bucket from PaddleOCR recognition confidence; this is not a visual blur assessment.
+- **Self-assessed quality was unreliable in the retired vision flow.** The current API derives its quality bucket from Tesseract.js recognition confidence; this is not a visual blur assessment.
 
 ## Limits of this evaluation
 
-- Current PaddleOCR recognition accuracy has not yet been measured by these historical result files. Generate a fresh report after running the OCR-first eval.
+- Current Tesseract.js recognition accuracy has not yet been measured by these historical result files. Generate a fresh report after running the OCR-first eval.
 - 8 synthetic images and one primary sample per strategy (two probe samples for the error cases). That is enough to find failure modes, not to give tight error rates.
 - Synthetic renders (Consolas on a dark background) are cleaner than many real screenshots: no anti-aliasing variety, themes, or UI chrome.
 - **Consistent misreads** (the same wrong reading on both passes) on an image rated clear or slightly blurry cannot be detected by the probe. None remained in this set, but they are possible.
