@@ -2,6 +2,8 @@
 
 The Next.js API can run on Vercel. PaddleOCR is a separate Python container service; Vercel's serverless function does not run that Python service locally. The request path stays `POST /api/v1/extract`: the API sends the image to Python OCR, then sends only OCR text to OpenRouter.
 
+Do not deploy `ocr_service` as a Vercel Python function. PaddleOCR's dependencies exceed Vercel's 500 MB function bundle limit. The repository's `.vercelignore` excludes that folder from the Next.js deployment; deploy its Dockerfile on a separate container host instead.
+
 ## 1. Run the OCR service locally
 
 Docker and the OCR service's first model download require network access. The first startup may take several minutes.

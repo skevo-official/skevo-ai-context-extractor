@@ -7,6 +7,8 @@ node_modules
 .vercel
 *.log
 coverage
+# PaddleOCR exceeds Vercel's serverless function bundle limit; deploy it as a separate container.
+/ocr_service/
 # Eval artifacts not needed to build or run the service
 eval/results/cache
 eval/fixtures/images
