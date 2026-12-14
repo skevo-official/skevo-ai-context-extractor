@@ -1,6 +1,6 @@
 # API reference
 
-Base path: `/api/v1`. All responses are JSON and carry `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and `X-Request-Id` (the same value as `request_id` in the body).
+Versioned base path: `/api/v1`; the direct OCR route is `/ocr`. POST responses are JSON and carry `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and `X-Request-Id` (the same value as `request_id` in the body).
 
 ## Authentication
 

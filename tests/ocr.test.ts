@@ -67,6 +67,15 @@ describe("extractTextWithOcr", () => {
     });
   });
 
+  it("propagates a request deadline abort", async () => {
+    const controller = new AbortController();
+    controller.abort(new DOMException("Request timed out.", "TimeoutError"));
+    await expect(extractTextWithOcr({ bytes: image, mime: "image/png" }, controller.signal)).rejects.toMatchObject({
+      name: "TimeoutError",
+    });
+    expect(worker.recognize).not.toHaveBeenCalled();
+  });
+
   it("caps extracted text and reports truncation", async () => {
     process.env.MAX_OCR_CHARACTERS = "5";
     worker.recognize.mockResolvedValueOnce({ data: { text: "abcdef", confidence: 100 } });

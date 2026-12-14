@@ -57,16 +57,21 @@ function recognizeWithSignal(
       onAbort();
       return;
     }
-    Promise.resolve().then(() => worker.recognize(image)).then(
-      (result) => {
-        cleanup();
-        resolve(result);
-      },
-      (error: unknown) => {
-        cleanup();
-        reject(error);
-      },
-    );
+    Promise.resolve()
+      .then(() => {
+        if (signal.aborted) throw signal.reason;
+        return worker.recognize(image);
+      })
+      .then(
+        (result) => {
+          cleanup();
+          resolve(result);
+        },
+        (error: unknown) => {
+          cleanup();
+          reject(error);
+        },
+      );
   });
 }
 
