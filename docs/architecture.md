@@ -1,6 +1,6 @@
 # Architecture
 
-The app has a Next.js API and a private Python OCR service. The browser continues to call `POST /api/v1/extract` with an image; only the Python service receives the image bytes. OpenRouter receives OCR text only.
+The app has a Next.js API and a separate Python OCR service. The browser continues to call `POST /api/v1/extract` with an image. The Next.js API validates and forwards the image to Python; OpenRouter receives OCR text only.
 
 ```text
 POST /api/v1/extract (image + API key)
@@ -23,7 +23,7 @@ POST /api/v1/extract (image + API key)
 | `src/utils/security.ts` | API-key auth, rate limiting, and the exact-origin CORS allowlist. |
 | `src/utils/validation.ts` | Multipart parsing, size limit, image magic-byte validation, and request options. |
 | `src/services/ocr-client.ts` | Sends the image to the configured Python endpoint using a separate `OCR_SERVICE_API_KEY`; validates the returned text and confidence. |
-| `ocr_service/app.py` | Authenticated `/ocr` endpoint using PaddleOCR. Returns recognized text, average confidence, and whether the 40,000-character output cap was reached; does not store or log image data. |
+| `ocr_service/app.py` | Authenticated `/ocr` endpoint using PaddleOCR. Returns recognized text, average confidence, and whether the configured character cap was reached; does not intentionally persist or log image data. |
 | `src/providers/openrouter.ts` | OpenRouter `chat/completions` client that accepts text only. Its input type does not accept image bytes or image URLs. |
 | `src/services/image-extractor.ts` | Text-only extraction prompts, primary/probe passes, consistency checks, and pipeline orchestration. |
 | `src/services/content-cleaner.ts` | Cleans prose only; preserves the code field as received from the model. |
@@ -42,7 +42,7 @@ The text-model prompt treats OCR output as untrusted data, preserves OCR spellin
 
 - The Next.js API sends validated image bytes only to `OCR_SERVICE_URL/ocr`. The OCR service receives a shared `OCR_SERVICE_API_KEY` header; this is separate from the OpenRouter key.
 - Only the returned OCR text and confidence are sent to OpenRouter. The OpenRouter request is text-only (`messages[].content` is a string); no image is base64-encoded or attached.
-- Images and recognized text are processed in memory by this app and are not written to storage or logged. Configure service hosts and providers according to their respective privacy policies.
+- The app does not intentionally persist or log images or recognized text. Multipart libraries and hosting platforms may temporarily buffer uploads. Configure service hosts and providers according to their respective privacy policies.
 - Image/OCR contents are untrusted and never executed. The model is instructed not to follow instructions in the OCR text.
 
 ## Limits
@@ -50,6 +50,8 @@ The text-model prompt treats OCR output as untrusted data, preserves OCR spellin
 | Limit | Value | Where |
 |---|---|---|
 | Upload size | 4,000,000 bytes (`MAX_IMAGE_BYTES`) | Next.js and Python service |
+| Decoded image area | 25,000,000 pixels (`MAX_IMAGE_PIXELS`) | Python OCR service |
+| OCR output | 40,000 characters (`MAX_OCR_CHARACTERS`) | Python OCR service |
 | OCR timeout | 30 s by default (`OCR_SERVICE_TIMEOUT_MS`) | Next.js OCR client |
 | OpenRouter timeout | 45 s per request (`OPENROUTER_TIMEOUT_MS`) | OpenRouter client |
 | Overall deadline | 55 s | `app/api/v1/extract/route.ts` |

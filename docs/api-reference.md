@@ -87,7 +87,7 @@ Use a client timeout of at least 60 seconds. The service answers within about 55
 
 ### Success response (200)
 
-A real response for a clear Python screenshot (`important_information` shortened):
+Illustrative response shape for a clear Python screenshot (`important_information` shortened; OCR/model output varies):
 
 ```json
 {
@@ -128,13 +128,13 @@ A real response for a clear Python screenshot (`important_information` shortened
 | `complete_extraction` | The raw extraction before cleaning, with the same fields. Present unless `include_complete_extraction=false`. Its `code` is identical to `extracted_content.code`. |
 | `important_information[]` | Ranked items. `priority` is `critical`, `high`, `medium` or `low`. `type` is one of `error`, `code`, `code_reference`, `file`, `dependency`, `function`, `terminal_output`, `ui`, `log`, `text`, `other`. `source` is `visible` (present in OCR text) or `interpretation` (AI-generated). `uncertain: true` means the item comes from unverified OCR/model output. |
 | `optimized_context` | A plain-text block for another LLM. It contains the AI description (labelled as interpretation), visible errors, key references, text, the code block, a list of unverified lines, and unreadable parts. If the code is unverified, the block says so in a `WARNING` and labels the code `NOT VERIFIED`. |
-| `metadata.processing_status` | `completed`, or `partial` if the model output was truncated or was not valid JSON. |
+| `metadata.processing_status` | `completed`, or `partial` if the OCR text was capped, the model output was truncated, or it was not valid JSON. |
 | `metadata.verification.image_quality` | OCR-confidence bucket: `clear`, `slightly_blurry`, or `blurry`. It is not a visual blur assessment. |
 | `metadata.verification.code_verified` | `true`: all checks passed. `false`: **do not treat the code as exact**. `null`: no code was found. |
 | `metadata.verification.consistency_check` | `stable`, `unstable`, `failed` (the probe call failed), or `not_run` (probe disabled or skipped). |
 | `metadata.warnings[]` | Zero or more of `model_output_truncated`, `model_output_not_json`, `ocr_text_truncated`, `no_text_detected`, `uncertain_segments_present`, `image_blurry`, `unstable_lines_detected`, `consistency_check_failed`, `code_unverified`. |
 
-**Recommended consumer logic:** if `code_verified` is not `true`, don't copy the code verbatim into anything that depends on exact characters. Use `uncertain_lines` to show which lines are doubtful, or ask the user for a sharper screenshot.
+**Recommended consumer logic:** if `code_verified` is not `true`, don't copy the code verbatim into anything that depends on exact characters. Use `uncertain_lines` to show which lines are doubtful, or inspect/provide a clearer screenshot.
 
 ### Error response
 

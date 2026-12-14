@@ -1,6 +1,6 @@
 /**
  * Live extraction eval against ground-truth fixtures.
- *   npm run eval            -> runs strategies (cached responses are reused; no quota spent on reruns)
+ *   npm run eval            -> runs OCR-first, text-only strategies (current cache entries are reused)
  * Requires OPENROUTER_API_KEY and the Python OCR service to be configured.
  */
 import { createHash } from "node:crypto";
@@ -22,6 +22,7 @@ import { V1_SYSTEM_PROMPT, V1_USER_PROMPT } from "./baseline-prompt";
 
 const ROOT = join(process.cwd(), "eval");
 const CACHE = join(ROOT, "results", "cache");
+const PIPELINE_VERSION = "paddleocr-openrouter-text-v1";
 mkdirSync(CACHE, { recursive: true });
 
 interface Case {
@@ -42,14 +43,14 @@ interface Strategy {
   user: string;
   temperature: number;
   probe: boolean;
-  legacy: boolean; // v1 pipeline had no verification: everything was presented as verified
+  skipVerification: boolean;
   only?: string[];
 }
 const STRATEGIES: Strategy[] = [
-  { id: "A", label: "v1 prompt, temp 0.6 (old production)", system: V1_SYSTEM_PROMPT, user: V1_USER_PROMPT, temperature: 0.6, probe: false, legacy: true },
-  { id: "B", label: "v1 prompt, temp 0.1 (temperature only)", system: V1_SYSTEM_PROMPT, user: V1_USER_PROMPT, temperature: 0.1, probe: false, legacy: true, only: BLUR },
-  { id: "C", label: `v2 prompt, temp ${PRIMARY_TEMPERATURE}, no probe`, system: EXTRACTION_SYSTEM_PROMPT, user: EXTRACTION_USER_PROMPT, temperature: PRIMARY_TEMPERATURE, probe: false, legacy: false },
-  { id: "D", label: `v2 prompt, temp ${PRIMARY_TEMPERATURE} + probe at ${PROBE_TEMPERATURE} (always)`, system: EXTRACTION_SYSTEM_PROMPT, user: EXTRACTION_USER_PROMPT, temperature: PRIMARY_TEMPERATURE, probe: true, legacy: false },
+  { id: "A", label: "legacy v1 prompt on OCR text, temp 0.6 (no verification)", system: V1_SYSTEM_PROMPT, user: V1_USER_PROMPT, temperature: 0.6, probe: false, skipVerification: true },
+  { id: "B", label: "legacy v1 prompt on OCR text, temp 0.1 (no verification)", system: V1_SYSTEM_PROMPT, user: V1_USER_PROMPT, temperature: 0.1, probe: false, skipVerification: true, only: BLUR },
+  { id: "C", label: `OCR-text prompt, temp ${PRIMARY_TEMPERATURE}, no probe`, system: EXTRACTION_SYSTEM_PROMPT, user: EXTRACTION_USER_PROMPT, temperature: PRIMARY_TEMPERATURE, probe: false, skipVerification: false },
+  { id: "D", label: `OCR-text prompt + text-only probe at ${PROBE_TEMPERATURE}`, system: EXTRACTION_SYSTEM_PROMPT, user: EXTRACTION_USER_PROMPT, temperature: PRIMARY_TEMPERATURE, probe: true, skipVerification: false },
 ];
 
 const only = process.argv.slice(2).filter((a) => !a.startsWith("-"));
@@ -60,7 +61,14 @@ const caseFilter = process.argv.find((a) => a.startsWith("--cases="))?.split("="
 let liveCalls = 0;
 
 async function cachedExtract(img: Uint8Array, system: string, user: string, temperature: number, sample = 1): Promise<RawExtraction | "failed"> {
-  const h = createHash("sha256").update(system).update(user).update(String(temperature)).update(getOpenRouterConfig().model).update(img);
+  const h = createHash("sha256")
+    .update(PIPELINE_VERSION)
+    .update(process.env.OCR_LANG ?? "en")
+    .update(system)
+    .update(user)
+    .update(String(temperature))
+    .update(getOpenRouterConfig().model)
+    .update(img);
   if (sample > 1) h.update(`sample:${sample}`); // independent extra samples get their own cache entry
   const key = h.digest("hex").slice(0, 24);
   const file = join(CACHE, `${key}.json`);
@@ -101,14 +109,14 @@ async function main() {
       }
       const probe = s.probe ? await cachedExtract(img, s.system, s.user, PROBE_TEMPERATURE, probeSample) : null;
       const v = verifyExtraction(raw, probe);
-      const codeVerified = s.legacy ? true : v.codeVerified;
-      const uncertainLines = s.legacy ? [] : v.uncertainLines;
+      const codeVerified = s.skipVerification ? true : v.codeVerified;
+      const uncertainLines = s.skipVerification ? [] : v.uncertainLines;
       const score = scoreCase(
         { source: readFileSync(join(ROOT, "fixtures", "sources", c.source), "utf8"), textLines: c.text_lines, errors: c.errors, identifiers: c.identifiers, forbidden: c.forbidden },
         { code: raw.code, text: raw.text, uncertainLines, codeVerified },
       );
-      results.push({ strategy: s.id, case: c.name, score, quality: s.legacy ? "n/a" : v.imageQuality, verified: codeVerified, consistency: v.consistency });
-      console.log(`${s.id} ${c.name.padEnd(14)} CER ${pct(score.cer).padStart(6)}  halluc ${score.hallucinatedLines} (unflagged ${score.hallucinatedUnflagged})  wrong-unflagged ${score.wrongUnflagged}  q=${s.legacy ? "n/a" : v.imageQuality} verified=${codeVerified}`);
+      results.push({ strategy: s.id, case: c.name, score, quality: s.skipVerification ? "n/a" : v.imageQuality, verified: codeVerified, consistency: v.consistency });
+      console.log(`${s.id} ${c.name.padEnd(14)} CER ${pct(score.cer).padStart(6)}  halluc ${score.hallucinatedLines} (unflagged ${score.hallucinatedUnflagged})  wrong-unflagged ${score.wrongUnflagged}  q=${s.skipVerification ? "n/a" : v.imageQuality} verified=${codeVerified}`);
     }
   }
   const suffix = probeSample > 1 ? `-probe${probeSample}` : caseFilter ? "-subset" : "";
@@ -118,7 +126,13 @@ async function main() {
 }
 
 function report(): string {
-  const out: string[] = ["# Extraction eval report", "", `Model: ${getOpenRouterConfig().model}`, ""];
+  const out: string[] = [
+    "# Extraction eval report",
+    "",
+    "Pipeline: Python PaddleOCR followed by text-only OpenRouter analysis. Source images are sent to the OCR service, never to OpenRouter.",
+    `Model: ${getOpenRouterConfig().model}`,
+    "",
+  ];
   out.push("## Strategies", "", ...STRATEGIES.map((s) => `- **${s.id}**: ${s.label}${s.only ? ` (only ${s.only.join(", ")})` : ""}`), "");
   out.push(
     "## Summary (mean over cases scored)",

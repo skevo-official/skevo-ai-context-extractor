@@ -1,5 +1,7 @@
 # Extraction eval report
 
+> Historical report from the retired image-to-vision pipeline. These metrics do not measure the current Python PaddleOCR + text-only OpenRouter pipeline. Run `npm run eval` with the OCR service configured to generate current results.
+
 Model: nvidia/nemotron-3.5-super-vl:free
 
 ## Strategies

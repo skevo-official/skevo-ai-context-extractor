@@ -56,7 +56,7 @@ Full details: [docs/api-reference.md](docs/api-reference.md).
 | `npm run build` / `npm start` | Production build and server |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm test` | Unit, route and regression tests (97 tests, OCR and model calls mocked, no network) |
-| `npm run eval` | Live accuracy eval against ground-truth screenshots. **Uses real model quota**; cached responses are reused |
+| `npm run eval` | OCR-first eval against ground-truth screenshots. Requires the Python OCR service and OpenRouter; **uses real model quota** |
 | `npm run eval:render` | Re-render the eval screenshots from their ground-truth text (Windows PowerShell) |
 
 ## Project structure
@@ -89,7 +89,7 @@ docs/                         Architecture, API, deployment, environment variabl
 
 ## Known limitations
 
-- **Quota:** each extraction makes **two** model calls. A free OpenRouter key observed here allows 50 free-model requests a day, which is about 25 screenshots a day.
+- **Quota:** each extraction makes **two text-only model calls by default**. OpenRouter free-tier limits vary by model and account.
 - **OCR errors:** PaddleOCR can misread punctuation, indentation, or small text; the text model cannot recover details absent from the OCR result. The probe checks model consistency, not OCR correctness. Historical vision-pipeline eval results do not measure this pipeline; see [docs/accuracy.md](docs/accuracy.md).
 - **Rate limiting:** the limiter is in-memory, so each server instance counts separately. It protects against bursts but is not a strict global quota.
 - **Privacy:** screenshots go to the configured Python OCR service; only OCR text goes to OpenRouter. Neither service stores the input in this app, but each host's data policies apply.
