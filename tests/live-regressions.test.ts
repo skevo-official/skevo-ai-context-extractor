@@ -19,14 +19,23 @@ const upload: ValidatedUpload = {
 const reply = (o: unknown) => new Response(JSON.stringify({ model: "m", choices: [{ message: { content: JSON.stringify(o) }, finish_reason: "stop" }] }));
 
 beforeEach(() => {
-  process.env.NVIDIA_API_KEY = "k";
-  process.env.NVIDIA_MODEL = "m";
+  process.env.OCR_SERVICE_URL = "http://ocr.test";
+  process.env.OCR_SERVICE_API_KEY = "ocr-test-key";
+  process.env.OPENROUTER_API_KEY = "test-key";
+  process.env.OPENROUTER_MODEL = "m";
 });
 afterEach(() => vi.unstubAllGlobals());
 
 async function run(name: string) {
   const c = cases[name];
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(reply(c.primary)).mockResolvedValueOnce(reply(c.probe)));
+  const confidence = name.startsWith("blur") ? 0.4 : 0.95;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn()
+      .mockResolvedValueOnce(Response.json({ text: c.truth, confidence }))
+      .mockResolvedValueOnce(reply(c.primary))
+      .mockResolvedValueOnce(reply(c.probe)),
+  );
   const r = await runExtraction(upload, "r");
   expect(ExtractResponseSchema.safeParse(r).success).toBe(true);
   const truth = new Set(c.truth.replace(/\r\n?/g, "\n").split("\n").map((l) => l.replace(/\s+$/, "")));

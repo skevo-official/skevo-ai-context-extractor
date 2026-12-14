@@ -28,7 +28,7 @@ export const ImportantItemSchema = z.object({
   content: z.string(),
   priority: z.enum(PRIORITIES),
   type: z.enum(INFO_TYPES),
-  /** "visible" = read directly from the image; "interpretation" = AI-generated */
+  /** "visible" = present in OCR text; "interpretation" = AI-generated */
   source: z.enum(["visible", "interpretation"]).default("visible"),
   uncertain: z.boolean().default(false),
 });

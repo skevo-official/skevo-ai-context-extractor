@@ -12,12 +12,17 @@ const upload: ValidatedUpload = {
 function modelSays(content: string, finish = "stop") {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => new Response(JSON.stringify({ model: "m", choices: [{ message: { content }, finish_reason: finish }] }))),
+    vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith("/ocr")) return Response.json({ text: "OCR extracted test input", confidence: 0.95 });
+      return new Response(JSON.stringify({ model: "m", choices: [{ message: { content }, finish_reason: finish }] }));
+    }),
   );
 }
 beforeEach(() => {
-  process.env.NVIDIA_API_KEY = "k";
-  process.env.NVIDIA_MODEL = "m";
+  process.env.OCR_SERVICE_URL = "http://ocr.test";
+  process.env.OCR_SERVICE_API_KEY = "ocr-test-key";
+  process.env.OPENROUTER_API_KEY = "test-key";
+  process.env.OPENROUTER_MODEL = "m";
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -33,6 +38,33 @@ describe("parseModelJson", () => {
 });
 
 describe("extractFromImage", () => {
+  it("sends OCR text, not the uploaded image, to the text model", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith("/ocr")) return Response.json({ text: "only this OCR text", confidence: 0.95 });
+      return new Response(JSON.stringify({ model: "m", choices: [{ message: { content: '{"text":"only this OCR text"}' }, finish_reason: "stop" }] }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await extractFromImage(upload);
+    const modelCall = fetchMock.mock.calls.find(([input]) => String(input).includes("/chat/completions"));
+    expect(modelCall).toBeDefined();
+    const body = JSON.parse((modelCall?.[1] as RequestInit).body as string);
+    expect(body.messages[1].content).toContain("only this OCR text");
+    expect(body.messages[1].content).not.toContain("base64");
+    expect(body.messages[1].content).not.toContain("data:image/");
+  });
+
+  it("marks capped OCR output partial and its code unverified", async () => {
+    const model = JSON.stringify({ text: "", code: "x = 1", language: "python", uncertain: [] });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith("/ocr")) return Response.json({ text: "x = 1", confidence: 0.99, truncated: true });
+      return new Response(JSON.stringify({ model: "m", choices: [{ message: { content: model }, finish_reason: "stop" }] }));
+    }));
+    const result = await runExtraction(upload, "r");
+    expect(result.metadata.processing_status).toBe("partial");
+    expect(result.metadata.warnings).toContain("ocr_text_truncated");
+    expect(result.metadata.verification?.code_verified).toBe(false);
+  });
+
   it("returns code with indentation untouched (code screenshot)", async () => {
     modelSays(JSON.stringify({ description: "Python editor", text: "main.py", code: codeSample, language: "python", uncertain: [] }));
     const r = await extractFromImage(upload);

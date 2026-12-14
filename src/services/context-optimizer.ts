@@ -35,7 +35,7 @@ export function buildOptimizedContext(i: ContextInput): string {
 
   if (v && (v.imageQuality === "blurry" || v.imageQuality === "unreadable"))
     parts.push(
-      `WARNING: the screenshot is ${v.imageQuality} (AI assessment). The transcription is low-confidence: characters, names and numbers may be misread. Do not treat any of it as exact; ask for a clearer screenshot if exact code matters.`,
+      `WARNING: OCR confidence is ${v.imageQuality}. The extracted text is low-confidence: characters, names and numbers may be misread. Do not treat any of it as exact; check the original screenshot if exact code matters.`,
     );
   else if (unverified)
     parts.push("WARNING: parts of the transcribed code could not be verified. The unverified lines are listed after the code; do not treat them as exact.");

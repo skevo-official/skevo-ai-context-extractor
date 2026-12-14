@@ -100,8 +100,10 @@ describe("runExtraction end to end (mocked model)", () => {
     options: { context_mode: "default", include_complete_extraction: true },
   };
   beforeEach(() => {
-    process.env.NVIDIA_API_KEY = "k";
-    process.env.NVIDIA_MODEL = "m";
+    process.env.OCR_SERVICE_URL = "http://ocr.test";
+    process.env.OCR_SERVICE_API_KEY = "ocr-test-key";
+    process.env.OPENROUTER_API_KEY = "test-key";
+    process.env.OPENROUTER_MODEL = "m";
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -114,7 +116,10 @@ describe("runExtraction end to end (mocked model)", () => {
       uncertain: [],
       important: [{ content: "ModuleNotFoundError", priority: "critical", type: "error" }],
     };
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ model: "m", choices: [{ message: { content: JSON.stringify(model) }, finish_reason: "stop" }] }))));
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith("/ocr")) return Response.json({ text: "Menu\nterminal\nterminal\nModuleNotFoundError: No module named 'langchain_community'", confidence: 0.95 });
+      return new Response(JSON.stringify({ model: "m", choices: [{ message: { content: JSON.stringify(model) }, finish_reason: "stop" }] }));
+    }));
     const r = await runExtraction(upload, "id");
     expect(ExtractResponseSchema.safeParse(r).success).toBe(true);
     expect(r.complete_extraction?.text).toBe(model.text);

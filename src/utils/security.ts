@@ -71,9 +71,14 @@ export function guard(req: Request): string {
   return keyId;
 }
 
-// ---- CORS (opt-in) -------------------------------------------------------
+// ---- CORS ---------------------------------------------------------------
+const DEFAULT_ALLOWED_ORIGINS = ["http://localhost:3000", "https://www.skevo.in"];
+
 export function corsHeaders(req: Request): Record<string, string> {
-  const allowed = (process.env.ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const allowed = [
+    ...DEFAULT_ALLOWED_ORIGINS,
+    ...(process.env.ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+  ];
   const origin = req.headers.get("origin");
   if (!origin || !allowed.includes(origin)) return {};
   return {

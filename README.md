@@ -1,22 +1,25 @@
 # AI Screenshot Context Extractor
 
-An API-only service that takes a screenshot (code, terminal output, stack traces, error messages), transcribes it with an NVIDIA Nemotron vision model, and returns structured JSON plus a ready-to-paste context block for another LLM.
+An API-only service that OCRs screenshots (code, terminal output, stack traces, error messages) with a Python PaddleOCR service, then sends only the extracted text to an OpenRouter text model for structuring and ranking.
 
-The main design goal is to **never present invented or misread code as fact**. Every image is read twice. Any line that changes between the two readings, any character the model could not read, and anything read from a blurry image is flagged as unverified.
+The main design goal is to **never present invented or misread code as fact**. OCR text is analyzed twice by default. Lines that change between the two readings, model-reported uncertainty, and low OCR confidence are flagged as unverified.
 
 ```
-Your website/backend ──POST /api/v1/extract (image + API key)──▶ this service ──▶ Nemotron VL (OpenRouter or NVIDIA)
-        ◀──────────── JSON: transcription, uncertain lines, key items, optimized_context ────────────┘
+Frontend ──POST /api/v1/extract (image + API key)──▶ Next.js API ──image──▶ Python PaddleOCR
+                                                               ◀──OCR text──┘
+                   ◀──structured JSON── OpenRouter text model ◀──OCR text─────
 ```
 
 ## Quick start (local)
 
-Requirements: Node.js 20.9 or newer, plus an OpenRouter key (free) or an NVIDIA API key.
+Requirements: Node.js 24, Docker (for the Python OCR service), and an OpenRouter API key.
 
 ```bash
 npm install
-cp .env.example .env          # then fill in API_KEYS and OPENROUTER_API_KEY (or NVIDIA_API_KEY)
-npm run dev                   # http://localhost:3000
+cp .env.example .env          # set API_KEYS and OPENROUTER_API_KEY
+docker build -t skevo-ocr ./ocr_service
+docker run --rm -d -p 8000:8000 -e OCR_SERVICE_API_KEY=change-me-ocr-key skevo-ocr
+npm run dev                   # http://localhost:3000; start in another terminal
 ```
 
 ```bash
@@ -27,18 +30,18 @@ curl -X POST http://localhost:3000/api/v1/extract \
   -F "file=@screenshot.png"
 ```
 
-> Environment variables already set in your shell take precedence over `.env`. If a request uses an unexpected provider key, check `echo $OPENROUTER_API_KEY`.
+> PaddleOCR downloads model files during service startup. Environment variables already set in your shell take precedence over `.env`.
 
 ## API at a glance
 
 | Endpoint | Auth | Purpose |
 |---|---|---|
-| `GET /api/v1/health` | none | Service status and whether a vision provider is configured |
+| `GET /api/v1/health` | none | Service status and whether OpenRouter and OCR are configured |
 | `POST /api/v1/extract` | `Authorization: Bearer <key>` or `x-api-key` | Upload one PNG, JPEG or WEBP image (max 4 MB) as `multipart/form-data`, field `file` |
 
 Key response fields:
 
-- `extracted_content.code` is the verbatim transcription. It is never altered after the model returns it.
+- `extracted_content.code` contains code recognized by OCR and organized by the text model; it can contain OCR errors.
 - `extracted_content.uncertain_lines` lists the 1-based line numbers in `code` that must not be treated as exact.
 - `metadata.verification.code_verified` is `false` when the code as a whole must not be trusted verbatim.
 - `optimized_context` is a text block for your LLM. Unverified parts are labelled in it.
@@ -52,7 +55,7 @@ Full details: [docs/api-reference.md](docs/api-reference.md).
 | `npm run dev` | Start the development server |
 | `npm run build` / `npm start` | Production build and server |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Unit, route and regression tests (91 tests, model mocked, no network) |
+| `npm test` | Unit, route and regression tests (95 tests, OCR and model calls mocked, no network) |
 | `npm run eval` | Live accuracy eval against ground-truth screenshots. **Uses real model quota**; cached responses are reused |
 | `npm run eval:render` | Re-render the eval screenshots from their ground-truth text (Windows PowerShell) |
 
@@ -61,8 +64,10 @@ Full details: [docs/api-reference.md](docs/api-reference.md).
 ```
 app/api/v1/extract/route.ts   POST handler: auth, rate limit, validation, deadline, response checking
 app/api/v1/health/route.ts    GET health
-src/providers/nvidia.ts       OpenAI-compatible vision client (OpenRouter or NVIDIA), timeout, retry, error mapping
-src/services/image-extractor.ts  Prompt, two-pass reading, verification, pipeline orchestration
+ocr_service/app.py            Python PaddleOCR HTTP service; accepts image bytes and returns text/confidence
+src/services/ocr-client.ts    Authenticated server-to-server OCR client
+src/providers/openrouter.ts    OpenRouter text-only client; never accepts image bytes
+src/services/image-extractor.ts  Text-only model prompts, two-pass verification, pipeline orchestration
 src/services/content-cleaner.ts  Cleans prose text only (code is never modified)
 src/services/importance.ts    Ranks important items (model hints + rules)
 src/services/context-optimizer.ts  Builds optimized_context (deterministic, no extra model call)
@@ -85,6 +90,6 @@ docs/                         Architecture, API, deployment, environment variabl
 ## Known limitations
 
 - **Quota:** each extraction makes **two** model calls. A free OpenRouter key observed here allows 50 free-model requests a day, which is about 25 screenshots a day.
-- **Consistent misreads:** if the model misreads a line the same way twice on an image it rates as clear, the probe cannot detect it. The eval found none of these after the final changes, but the sample is small (8 images). See [docs/accuracy.md](docs/accuracy.md).
+- **OCR errors:** PaddleOCR can misread punctuation, indentation, or small text; the text model cannot recover details absent from the OCR result. The probe checks model consistency, not OCR correctness. Historical vision-pipeline eval results do not measure this pipeline; see [docs/accuracy.md](docs/accuracy.md).
 - **Rate limiting:** the limiter is in-memory, so each server instance counts separately. It protects against bursts but is not a strict global quota.
-- **Privacy:** screenshots are sent to a third-party model provider (OpenRouter and/or NVIDIA). This service does not store them, but the provider's data policy applies.
+- **Privacy:** screenshots go to the configured Python OCR service; only OCR text goes to OpenRouter. Neither service stores the input in this app, but each host's data policies apply.

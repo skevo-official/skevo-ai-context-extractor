@@ -14,17 +14,22 @@ function request(opts: { key?: string; header?: "bearer" | "x-api-key"; file?: U
   return new Request("http://localhost/api/v1/extract", { method: "POST", body: fd, headers });
 }
 const modelSays = (obj: unknown) =>
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ model: "m", choices: [{ message: { content: JSON.stringify(obj) }, finish_reason: "stop" }] }))));
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input).endsWith("/ocr")) return Response.json({ text: "hello", confidence: 0.95 });
+    return new Response(JSON.stringify({ model: "m", choices: [{ message: { content: JSON.stringify(obj) }, finish_reason: "stop" }] }));
+  }));
 
 beforeEach(() => {
   process.env.API_KEYS = "good-key,other-key";
-  process.env.NVIDIA_API_KEY = "nv";
-  process.env.NVIDIA_MODEL = "m";
+  process.env.OCR_SERVICE_URL = "http://ocr.test";
+  process.env.OCR_SERVICE_API_KEY = "ocr-test-key";
+  process.env.OPENROUTER_API_KEY = "test-key";
+  process.env.OPENROUTER_MODEL = "m";
   resetRateLimits();
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-  for (const k of ["API_KEYS", "NVIDIA_API_KEY", "NVIDIA_MODEL", "RATE_LIMIT_PER_MIN", "MAX_IMAGE_BYTES", "ALLOWED_ORIGINS"]) delete process.env[k];
+  for (const k of ["API_KEYS", "OCR_SERVICE_URL", "OCR_SERVICE_API_KEY", "OPENROUTER_API_KEY", "OPENROUTER_MODEL", "RATE_LIMIT_PER_MIN", "MAX_IMAGE_BYTES", "ALLOWED_ORIGINS"]) delete process.env[k];
 });
 
 describe("auth", () => {
@@ -75,22 +80,28 @@ describe("validation through the route", () => {
 });
 
 describe("provider failures through the route", () => {
-  it("NVIDIA 500 -> 502 with no provider details", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("internal secret stack", { status: 500 })));
+  it("OpenRouter 500 -> 502 with no provider details", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json({ text: "hello", confidence: 0.95 }))
+      .mockResolvedValue(new Response("internal secret stack", { status: 500 })));
     const r = await POST(request({ key: "good-key" }));
     expect(r.status).toBe(502);
     expect(JSON.stringify(await r.json())).not.toContain("secret");
   });
-  it("NVIDIA 429 -> 429", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 429 })));
+  it("OpenRouter 429 -> 429", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json({ text: "hello", confidence: 0.95 }))
+      .mockResolvedValue(new Response("{}", { status: 429 })));
     expect((await POST(request({ key: "good-key" }))).status).toBe(429);
   });
   it("malformed model response -> 502", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>", { status: 200 })));
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json({ text: "hello", confidence: 0.95 }))
+      .mockResolvedValue(new Response("<html>", { status: 200 })));
     expect((await POST(request({ key: "good-key" }))).status).toBe(502);
   });
   it("provider not configured -> 503", async () => {
-    delete process.env.NVIDIA_API_KEY;
+    delete process.env.OPENROUTER_API_KEY;
     expect((await POST(request({ key: "good-key" }))).status).toBe(503);
   });
 });
@@ -118,6 +129,15 @@ describe("rate limiting", () => {
 });
 
 describe("response hygiene", () => {
+  it.each(["http://localhost:3000", "https://www.skevo.in"])("allows CORS for %s by default", async (origin) => {
+    delete process.env.ALLOWED_ORIGINS;
+    modelSays({ text: "x" });
+    const req = request({ key: "good-key" });
+    req.headers.set("origin", origin);
+    const r = await POST(req);
+    expect(r.headers.get("access-control-allow-origin")).toBe(origin);
+  });
+
   it("sets security headers, request id and CORS only for allowed origins", async () => {
     process.env.ALLOWED_ORIGINS = "https://site.example";
     modelSays({ text: "x" });

@@ -1,37 +1,44 @@
 # Environment variables
 
-All variables are read **at request time on the server**. None uses the `NEXT_PUBLIC_` prefix, so none is ever bundled into browser code. Locally, put them in `.env` (git-ignored; start from `.env.example`). On Vercel, set them under **Project → Settings → Environment Variables**.
+The Next.js API reads its variables at request time. Keep all keys server-side; never use a `NEXT_PUBLIC_` prefix. The Python OCR service has its own environment and must receive the same `OCR_SERVICE_API_KEY` value as the Next.js API.
 
 ## Required
 
-| Variable | Example | Notes |
-|---|---|---|
-| `API_KEYS` | `k1-long-random,k2-long-random` | Comma-separated keys that clients send to `/api/v1/extract`. If it's unset, every extraction request gets `503 auth_not_configured` (fails closed). Use long random values, for example `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. |
-| `OPENROUTER_API_KEY` **or** `NVIDIA_API_KEY` | – | The vision provider key. If both are set, **OpenRouter wins**. If neither is set, `/health` reports `provider_configured: false` and extraction returns `503 provider_not_configured`. |
+| Variable | Example | Used by | Notes |
+|---|---|---|---|
+| `API_KEYS` | `k1-long-random,k2-long-random` | Next.js | Keys accepted by `POST /api/v1/extract`. If unset, extraction fails closed with `503 auth_not_configured`. |
+| `OPENROUTER_API_KEY` | – | Next.js | Sent only to OpenRouter for text analysis. The image is never sent with this request. |
+| `OCR_SERVICE_URL` | `https://ocr.example.com` | Next.js | Base URL of the Python OCR service; `/ocr` is appended by the API. For local development, use `http://localhost:8000`. |
+| `OCR_SERVICE_API_KEY` | – | Next.js and Python OCR service | Shared service-to-service secret sent in `x-ocr-api-key`. Do not reuse the OpenRouter key. The OCR service fails closed when this is missing. |
+
+If either OCR variable is absent, extraction fails with `503 ocr_not_configured`. `/api/v1/health` reports whether OpenRouter and OCR configuration are present.
 
 ## Optional
 
-| Variable | Default | Notes |
-|---|---|---|
-| `VISION_MODEL` | OpenRouter: `nvidia/nemotron-3.5-super-vl:free`; NVIDIA: `nvidia/nemotron-3.5-super-vl-120b-a12b` | The model must accept **image** input. `nvidia/nemotron-3-ultra-550b-a55b:free` is text-only and will not work. `NVIDIA_MODEL` is accepted as a fallback name. |
-| `VISION_BASE_URL` | OpenRouter: `https://openrouter.ai/api/v1`; NVIDIA: `https://integrate.api.nvidia.com/v1` | Any OpenAI-compatible base URL. `NVIDIA_BASE_URL` is accepted as a fallback name. |
-| `CONSISTENCY_CHECK` | `always` | `always`: every image is read twice (2 model calls per request). `auto`: skips the second reading when the model calls the image clear. Not recommended, because the model rated all 4 images it misread as clear in the eval. `off`: single reading, no instability detection. |
-| `NVIDIA_TIMEOUT_MS` | `45000` | Timeout per provider attempt. It applies to OpenRouter too, despite the name. The overall request deadline (55 s) is fixed in code. |
-| `MAX_IMAGE_BYTES` | `4000000` | Upload limit. Keep it at or below about 4.4 MB on Vercel, whose request body limit is 4.5 MB including multipart overhead. |
-| `RATE_LIMIT_PER_MIN` | `20` | Requests per minute per API key, per server instance. |
-| `ALLOWED_ORIGINS` | *(empty: CORS off)* | Comma-separated exact origins allowed to call the API from a browser, for example `https://app.example.com`. |
+| Variable | Default | Used by | Notes |
+|---|---|---|---|
+| `OPENROUTER_MODEL` | `nvidia/nemotron-3.5-super-vl:free` | Next.js | OpenRouter model used for text-only analysis. It receives OCR text, not image data. |
+| `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | Next.js | OpenAI-compatible OpenRouter API base URL. |
+| `OPENROUTER_TIMEOUT_MS` | `45000` | Next.js | Timeout per model request. The complete `/api/v1/extract` request has a 55-second deadline. |
+| `OCR_SERVICE_TIMEOUT_MS` | `30000` | Next.js | Timeout for the Python OCR request. |
+| `OCR_LANG` | `en` | Python OCR service | PaddleOCR language selection. |
+| `MAX_OCR_CHARACTERS` | `40000` | Python OCR service | Caps extracted text sent to OpenRouter. Truncated results are marked partial and unverified. |
+| `MAX_IMAGE_BYTES` | `4000000` | Next.js and Python OCR service | Upload limit; keep below Vercel's 4.5 MB request limit. |
+| `RATE_LIMIT_PER_MIN` | `20` | Next.js | Requests per minute per API key, per server instance. |
+| `ALLOWED_ORIGINS` | `http://localhost:3000,https://www.skevo.in` | Next.js | Additional exact browser origins. The two defaults are always allowed. |
+| `CONSISTENCY_CHECK` | `always` | Next.js | `always`: two text-model passes; `auto`: skip the second pass for clear OCR; `off`: one pass. |
 
-## Precedence
+The Python service uses PaddleOCR's default high-accuracy general OCR models. Model files are downloaded when the service initializes; allow outbound access and enough disk/RAM on its host.
 
-- **Provider key:** `OPENROUTER_API_KEY` (if non-empty) beats `NVIDIA_API_KEY`.
-- **Model:** `VISION_MODEL` beats `NVIDIA_MODEL`, which beats the provider default.
-- **Base URL:** `VISION_BASE_URL` beats `NVIDIA_BASE_URL`, which beats the provider default.
-- **Process environment vs `.env`:** a variable already set in the process environment (for example exported in your shell) **takes precedence over** `.env`. Next.js looks up `process.env`, then `.env.$(NODE_ENV).local`, `.env.local` (not used when `NODE_ENV=test`), `.env.$(NODE_ENV)`, and `.env`, stopping at the first match.
-- **Tests:** `npm test` clears all of these variables before each test (`tests/setup.ts`), so real keys are never used.
+## Precedence and tests
+
+- `OPENROUTER_MODEL` overrides the built-in model default. `OPENROUTER_BASE_URL` overrides the API base URL.
+- In Next.js, process environment values take precedence over `.env`. Next.js checks `process.env`, `.env.$(NODE_ENV).local`, `.env.local` (not used when `NODE_ENV=test`), `.env.$(NODE_ENV)`, then `.env`.
+- `npm test` clears provider, OCR, and API-key variables before each test so real credentials are never used.
 
 ## Secret handling
 
-- Never commit `.env`. `.gitignore` excludes `.env` and `.env.*`, except `.env.example`.
-- Provider keys are only sent to the provider in an `Authorization` header. They are never logged or returned in responses, and error messages never include them.
-- On Vercel, mark the keys as **Sensitive** environment variables, so their values cannot be read back from the dashboard.
-- If a key leaks, revoke it at the provider (OpenRouter: openrouter.ai/keys, NVIDIA: build.nvidia.com), set the new value, and redeploy. Environment changes on Vercel only apply to **new** deployments.
+- Never commit `.env`; `.gitignore` excludes it except for `.env.example`.
+- `OPENROUTER_API_KEY` is sent only to OpenRouter. `OCR_SERVICE_API_KEY` is sent only from the Next.js server to the private OCR service. Neither is returned or logged.
+- Do not expose `API_KEYS` in browser code. If calling the API directly from a browser, treat the client API key as public and rate-limited.
+- On Vercel, mark keys as **Sensitive**. Redeploy after changing environment variables.

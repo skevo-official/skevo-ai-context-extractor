@@ -13,7 +13,9 @@ const upload: ValidatedUpload = {
 /** Each fetch call returns the next model output; records request bodies. */
 function modelSequence(...outputs: unknown[]) {
   const bodies: Record<string, unknown>[] = [];
-  const f = vi.fn(async (_u: string, init: RequestInit) => {
+  const confidence = typeof outputs[outputs.length - 1] === "number" ? Number(outputs.pop()) : 0.95;
+  const f = vi.fn(async (url: string, init: RequestInit) => {
+    if (url.endsWith("/ocr")) return Response.json({ text: CLEAR_CODE, confidence });
     bodies.push(JSON.parse(init.body as string));
     const o = outputs[Math.min(bodies.length - 1, outputs.length - 1)];
     if (o instanceof Response) return o;
@@ -24,8 +26,10 @@ function modelSequence(...outputs: unknown[]) {
 }
 
 beforeEach(() => {
-  process.env.NVIDIA_API_KEY = "k";
-  process.env.NVIDIA_MODEL = "m";
+  process.env.OCR_SERVICE_URL = "http://ocr.test";
+  process.env.OCR_SERVICE_API_KEY = "ocr-test-key";
+  process.env.OPENROUTER_API_KEY = "test-key";
+  process.env.OPENROUTER_MODEL = "m";
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -103,27 +107,27 @@ describe("runExtraction verification wiring", () => {
   it("default mode probes every image, even ones the model calls clear", async () => {
     const { f } = modelSequence({ image_quality: "clear", code: CLEAR_CODE });
     const r = await runExtraction(upload, "r");
-    expect(f).toHaveBeenCalledTimes(2);
+    expect(f).toHaveBeenCalledTimes(3);
     expect(r.metadata.verification).toMatchObject({ code_verified: true, consistency_check: "stable" });
   });
   it("auto mode: clear image with no doubts makes a single call and is verified", async () => {
     process.env.CONSISTENCY_CHECK = "auto";
     const { f } = modelSequence({ image_quality: "clear", code: CLEAR_CODE });
     const r = await runExtraction(upload, "r");
-    expect(f).toHaveBeenCalledTimes(1);
+    expect(f).toHaveBeenCalledTimes(2);
     expect(r.metadata.verification).toMatchObject({ code_verified: true, consistency_check: "not_run", image_quality: "clear" });
   });
   it("CONSISTENCY_CHECK=off makes a single call; a clear self-assessment alone still verifies", async () => {
     process.env.CONSISTENCY_CHECK = "off";
     const { f } = modelSequence({ image_quality: "clear", code: CLEAR_CODE });
     const r = await runExtraction(upload, "r");
-    expect(f).toHaveBeenCalledTimes(1);
+    expect(f).toHaveBeenCalledTimes(2);
     expect(r.metadata.verification?.consistency_check).toBe("not_run");
   });
   it("a failed probe does not fail the request", async () => {
     const { f } = modelSequence({ image_quality: "slightly_blurry", code: CLEAR_CODE }, new Response("{}", { status: 429 }));
     const r = await runExtraction(upload, "r");
-    expect(f).toHaveBeenCalledTimes(2);
+    expect(f).toHaveBeenCalledTimes(3);
     expect(r.metadata.verification?.consistency_check).toBe("failed");
     expect(r.metadata.verification?.code_verified).toBe(false);
   });
@@ -143,7 +147,7 @@ describe("REGRESSION: heavy-blur hallucination found in Phase 7 (MyRPCLoader)", 
   const probe = { ...hallucinated, code: "from langchain_community.document_loaders import PyRDFLoader\n\ndef load(path):\n    loader = PyRDFLoader(path)\n    return loader.load()\n\nTraceback (most recent call last):\nModuleNotFoundError: No module named 'langchain_community'" };
 
   it("never presents the invented code as verified", async () => {
-    modelSequence(hallucinated, probe);
+    modelSequence(hallucinated, probe, 0.4);
     const r = await runExtraction(upload, "r");
     expect(ExtractResponseSchema.safeParse(r).success).toBe(true);
     expect(r.metadata.verification?.code_verified).toBe(false);
@@ -154,7 +158,7 @@ describe("REGRESSION: heavy-blur hallucination found in Phase 7 (MyRPCLoader)", 
     // Stable lines (seen in both readings) are not flagged individually.
     expect(flagged.some((l) => l.startsWith("ModuleNotFoundError"))).toBe(false);
     expect(r.important_information.find((i) => i.content === "MyRPCLoader")?.uncertain).toBe(true);
-    expect(r.optimized_context).toContain("WARNING: the screenshot is blurry");
+    expect(r.optimized_context).toContain("WARNING: OCR confidence is blurry");
     expect(r.optimized_context).toContain("NOT VERIFIED");
     // Second regression from the same output: the invented file name "main.py" arrived via the text field.
     expect(r.important_information.filter((i) => i.content.includes("main")).every((i) => i.uncertain)).toBe(true);
@@ -165,7 +169,7 @@ describe("REGRESSION: heavy-blur hallucination found in Phase 7 (MyRPCLoader)", 
     expect(r.metadata.warnings).toEqual(expect.arrayContaining(["image_blurry", "code_unverified", "unstable_lines_detected"]));
   });
   it("even with an identical (consistently wrong) probe, a blurry image is unverified", async () => {
-    modelSequence(hallucinated, hallucinated);
+    modelSequence(hallucinated, hallucinated, 0.4);
     const r = await runExtraction(upload, "r");
     expect(r.metadata.verification?.code_verified).toBe(false);
     expect(r.optimized_context).toContain("NOT VERIFIED");

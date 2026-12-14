@@ -21,16 +21,18 @@ Metrics (`eval/metrics.ts`, unit-tested in `tests/eval-metrics.test.ts`):
 - **Wrong lines shown as verified:** wrong lines that are neither in `uncertain_lines` nor covered by `code_verified=false`. **The target is 0.**
 - **Flag recall** (wrong lines that were flagged) and **false flags** (correct lines flagged).
 
-Run it with `npm run eval`. It needs a provider key and uses real quota. Responses are cached in `eval/results/cache/`, so re-scoring costs nothing (`npm run eval -- --offline`).
+Run it with `npm run eval`. It needs `OPENROUTER_API_KEY` and a running Python OCR service (`OCR_SERVICE_URL`, `OCR_SERVICE_API_KEY`); live model calls use quota. Responses are cached in `eval/results/cache/`, so re-scoring costs nothing (`npm run eval -- --offline`).
 
-## Results (model `nvidia/nemotron-3.5-super-vl:free`, 2026-12-12)
+## Historical vision-pipeline results (model `nvidia/nemotron-3.5-super-vl:free`, 2026-12-12)
+
+These results were measured before the OCR-first pipeline was introduced. They describe the retired image-to-vision-model flow and are **not accuracy claims for the current PaddleOCR + text-only OpenRouter pipeline**. Re-run the eval and establish a new baseline before relying on current accuracy.
 
 | Strategy | Wrong lines shown as verified | Hallucinated lines | Mean CER | Errors exact | False flags |
 |---|---|---|---|---|---|
 | A. Old prompt, temp 0.6 (previous production) | **9** | 3 | 15.2% | 95.8% | 0 |
 | B. Old prompt, temp 0.1 (temperature only, blur cases) | **4** (of 3 cases) | 0 | 2.4% | 88.9% | 0 |
 | C. New prompt, temp 0.1, single reading | **12** | 5 | 13.8% | 91.7% | 2 |
-| **D. New prompt + probe reading (shipped)** | **0** | 5 | 13.8% | 91.7% | 7 |
+| **D. New prompt + probe reading (historical)** | **0** | 5 | 13.8% | 91.7% | 7 |
 
 A second, independent probe sample on the 5 cases with errors also showed 0 wrong lines as verified (`eval/results/report-probe2.md`). Full per-case tables: `eval/results/report.md`.
 
@@ -44,7 +46,7 @@ A second, independent probe sample on the 5 cases with errors also showed 0 wron
   - Indentation was flattened, and a cut-off string was auto-closed (`"local` became `"local"`).
   - A hint's `received_items` was "corrected" to match the code's misspelling, and a double space was collapsed.
   - On a heavily blurred image, the model invented `import os`, an `if __name__` block, `feedback.pdf`, and (earlier) `MyRPCLoader` and `main.py`.
-- **Self-assessed quality is unreliable.** The model rated all 7 non-heavy-blur images "clear", including the 4 it had misread (blur-moderate, mixed, incomplete, misleading). That is why the probe runs on every request by default.
+- **Self-assessed quality was unreliable in the retired vision flow.** The current API derives its quality bucket from PaddleOCR recognition confidence; this is not a visual blur assessment.
 
 ## Limits of this evaluation
 

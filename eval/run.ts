@@ -1,7 +1,7 @@
 /**
  * Live extraction eval against ground-truth fixtures.
  *   npm run eval            -> runs strategies (cached responses are reused; no quota spent on reruns)
- * Requires OPENROUTER_API_KEY or NVIDIA_API_KEY in the environment.
+ * Requires OPENROUTER_API_KEY and the Python OCR service to be configured.
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -16,7 +16,7 @@ import {
   verifyExtraction,
   type RawExtraction,
 } from "../src/services/image-extractor";
-import { getNvidiaConfig } from "../src/providers/nvidia";
+import { getOpenRouterConfig } from "../src/providers/openrouter";
 import { scoreCase, type CaseScore } from "./metrics";
 import { V1_SYSTEM_PROMPT, V1_USER_PROMPT } from "./baseline-prompt";
 
@@ -60,7 +60,7 @@ const caseFilter = process.argv.find((a) => a.startsWith("--cases="))?.split("="
 let liveCalls = 0;
 
 async function cachedExtract(img: Uint8Array, system: string, user: string, temperature: number, sample = 1): Promise<RawExtraction | "failed"> {
-  const h = createHash("sha256").update(system).update(user).update(String(temperature)).update(getNvidiaConfig().model).update(img);
+  const h = createHash("sha256").update(system).update(user).update(String(temperature)).update(getOpenRouterConfig().model).update(img);
   if (sample > 1) h.update(`sample:${sample}`); // independent extra samples get their own cache entry
   const key = h.digest("hex").slice(0, 24);
   const file = join(CACHE, `${key}.json`);
@@ -86,7 +86,8 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const results: { strategy: string; case: string; score: CaseScore | null; quality: string; verified: boolean | null; consistency: string }[] = [];
 
 async function main() {
-  if (!offline && !getNvidiaConfig().apiKey) throw new Error("Set OPENROUTER_API_KEY or NVIDIA_API_KEY");
+  if (!offline && (!getOpenRouterConfig().apiKey || !process.env.OCR_SERVICE_URL || !process.env.OCR_SERVICE_API_KEY))
+    throw new Error("Set OPENROUTER_API_KEY, OCR_SERVICE_URL, and OCR_SERVICE_API_KEY");
   for (const s of STRATEGIES) {
     if (only.length && !only.includes(s.id)) continue;
     for (const c of cases) {
@@ -117,7 +118,7 @@ async function main() {
 }
 
 function report(): string {
-  const out: string[] = ["# Extraction eval report", "", `Model: ${getNvidiaConfig().model}`, ""];
+  const out: string[] = ["# Extraction eval report", "", `Model: ${getOpenRouterConfig().model}`, ""];
   out.push("## Strategies", "", ...STRATEGIES.map((s) => `- **${s.id}**: ${s.label}${s.only ? ` (only ${s.only.join(", ")})` : ""}`), "");
   out.push(
     "## Summary (mean over cases scored)",

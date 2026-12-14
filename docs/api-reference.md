@@ -11,17 +11,17 @@ Authorization: Bearer <key>
 x-api-key: <key>
 ```
 
-Call the API from your **server**, not from browser JavaScript. A key shipped to the browser is visible to every visitor. If you must call it from a browser, set `ALLOWED_ORIGINS`, and treat the key as public and rate-limited.
+The API is intended to be called from your server. A key shipped to browser JavaScript is visible to every visitor; if calling directly from a browser, treat the key as public and rate-limited.
 
 ## GET /api/v1/health
 
 No authentication.
 
 ```json
-{ "status": "ok", "service": "ai-context-extractor", "version": "v1", "provider_configured": true }
+{ "status": "ok", "service": "ai-context-extractor", "version": "v1", "provider_configured": true, "ocr_configured": true }
 ```
 
-`provider_configured` is `false` when no provider key is set. Extraction requests then fail with `503 provider_not_configured`.
+`provider_configured` reports whether `OPENROUTER_API_KEY` is set. `ocr_configured` reports whether `OCR_SERVICE_URL` and `OCR_SERVICE_API_KEY` are set. Extraction requires both.
 
 ## POST /api/v1/extract
 
@@ -35,7 +35,7 @@ No authentication.
 | `context_mode` | no | `default` (the only mode in v1) | `default` |
 | `include_complete_extraction` | no | `false` omits `complete_extraction`. Any other value keeps it. | included |
 
-One request is one screenshot. Each request makes two model calls (see [architecture.md](architecture.md)), and the provider quota counts both.
+One request is one screenshot. The Next.js API sends its image to the configured Python OCR service, then sends only OCR text to OpenRouter. By default, OpenRouter makes two text-only calls for consistency checking; its quota counts both.
 
 ### Examples
 
@@ -121,18 +121,18 @@ A real response for a clear Python screenshot (`important_information` shortened
 
 | Field | Meaning |
 |---|---|
-| `extracted_content.code` | Verbatim transcription of source code, terminal commands and output, error messages and stack traces, in visual order. It is never modified after the model returns it. `�` (U+FFFD) marks characters the model could not read. |
+| `extracted_content.code` | OCR-derived source code, terminal commands and output, error messages and stack traces, in visual order. It may contain recognition errors; use `uncertain_lines` and `code_verified` before treating it as exact. |
 | `extracted_content.text` | Other visible text (file tabs, prose, labels), **cleaned**: duplicate lines, lines repeated from the code, and common UI chrome removed. |
 | `extracted_content.language` | Programming language if clearly identifiable, otherwise `null`. |
 | `extracted_content.uncertain_lines` | 1-based line numbers in `code` that are **not verified**: unstable across the two readings, containing `�`, or listed as doubtful by the model. |
 | `complete_extraction` | The raw extraction before cleaning, with the same fields. Present unless `include_complete_extraction=false`. Its `code` is identical to `extracted_content.code`. |
-| `important_information[]` | Ranked items. `priority` is `critical`, `high`, `medium` or `low`. `type` is one of `error`, `code`, `code_reference`, `file`, `dependency`, `function`, `terminal_output`, `ui`, `log`, `text`, `other`. `source` is `visible` (literally in the image) or `interpretation` (AI-generated). `uncertain: true` means the item comes from an unverified line or a blurry image. |
+| `important_information[]` | Ranked items. `priority` is `critical`, `high`, `medium` or `low`. `type` is one of `error`, `code`, `code_reference`, `file`, `dependency`, `function`, `terminal_output`, `ui`, `log`, `text`, `other`. `source` is `visible` (present in OCR text) or `interpretation` (AI-generated). `uncertain: true` means the item comes from unverified OCR/model output. |
 | `optimized_context` | A plain-text block for another LLM. It contains the AI description (labelled as interpretation), visible errors, key references, text, the code block, a list of unverified lines, and unreadable parts. If the code is unverified, the block says so in a `WARNING` and labels the code `NOT VERIFIED`. |
 | `metadata.processing_status` | `completed`, or `partial` if the model output was truncated or was not valid JSON. |
-| `metadata.verification.image_quality` | The model's assessment: `clear`, `slightly_blurry`, `blurry`, `unreadable`, or `unknown`. |
+| `metadata.verification.image_quality` | OCR-confidence bucket: `clear`, `slightly_blurry`, or `blurry`. It is not a visual blur assessment. |
 | `metadata.verification.code_verified` | `true`: all checks passed. `false`: **do not treat the code as exact**. `null`: no code was found. |
 | `metadata.verification.consistency_check` | `stable`, `unstable`, `failed` (the probe call failed), or `not_run` (probe disabled or skipped). |
-| `metadata.warnings[]` | Zero or more of `model_output_truncated`, `model_output_not_json`, `no_text_detected`, `uncertain_segments_present`, `image_blurry`, `unstable_lines_detected`, `consistency_check_failed`, `code_unverified`. |
+| `metadata.warnings[]` | Zero or more of `model_output_truncated`, `model_output_not_json`, `ocr_text_truncated`, `no_text_detected`, `uncertain_segments_present`, `image_blurry`, `unstable_lines_detected`, `consistency_check_failed`, `code_unverified`. |
 
 **Recommended consumer logic:** if `code_verified` is not `true`, don't copy the code verbatim into anything that depends on exact characters. Use `uncertain_lines` to show which lines are doubtful, or ask the user for a sharper screenshot.
 
@@ -154,8 +154,8 @@ Messages are safe to show. They never contain secrets or the provider's raw resp
 | 413 | `file_too_large` | The image is larger than `MAX_IMAGE_BYTES`. Bodies over Vercel's 4.5 MB platform limit are rejected by Vercel with `413 FUNCTION_PAYLOAD_TOO_LARGE` before reaching the app. |
 | 415 | `unsupported_content_type` | The request is not `multipart/form-data` |
 | 415 | `unsupported_image_type` | The file bytes are not PNG, JPEG or WEBP (GIF, PDF, text and so on) |
-| 422 | `no_content_extracted` | The model found no readable text or code |
-| 422 | `provider_rejected_input` | The provider returned 400, 413 or 422 for the image |
+| 422 | `no_content_extracted` | OCR or the text model found no readable text |
+| 422 | `provider_rejected_input` | OpenRouter rejected the text request |
 | 429 | `rate_limited` | Per-key limit (or failed-auth-per-IP limit) exceeded. A `Retry-After` header gives the seconds to wait. |
 | 429 | `provider_rate_limited` | The provider's rate limit or quota was hit |
 | 500 | `invalid_response` | The service built a response that failed its own schema (a bug) |
@@ -165,9 +165,15 @@ Messages are safe to show. They never contain secrets or the provider's raw resp
 | 502 | `provider_error` | Other provider HTTP error (after one retry for 502/503/504) |
 | 502 | `provider_unreachable` | Network failure reaching the provider |
 | 502 | `provider_bad_response` | The provider returned invalid JSON or empty content |
+| 502 | `ocr_unreachable` | The Python OCR service could not be reached |
+| 502 | `ocr_auth_failed` | The OCR service rejected its shared API key |
+| 502 | `ocr_bad_response` | The OCR service returned invalid JSON or a response that did not match its contract |
+| 502 | `ocr_error` | The Python OCR service returned an unexpected error |
 | 503 | `auth_not_configured` | `API_KEYS` is not set on the server (the service fails closed) |
-| 503 | `provider_not_configured` | No provider key is set on the server |
-| 504 | `provider_timeout` | A provider call exceeded `NVIDIA_TIMEOUT_MS` or the overall deadline |
+| 503 | `provider_not_configured` | `OPENROUTER_API_KEY` is not set on the server |
+| 503 | `ocr_not_configured` | `OCR_SERVICE_URL` or `OCR_SERVICE_API_KEY` is not set |
+| 504 | `provider_timeout` | An OpenRouter call exceeded `OPENROUTER_TIMEOUT_MS` or the overall deadline |
+| 504 | `ocr_timeout` | The Python OCR request exceeded `OCR_SERVICE_TIMEOUT_MS` |
 | 504 | `timeout` | The 55 s request deadline was exceeded |
 
 ### Rate limits
@@ -178,4 +184,4 @@ Messages are safe to show. They never contain secrets or the provider's raw resp
 
 ## CORS
 
-Off by default. With `ALLOWED_ORIGINS=https://a.example,https://b.example`, responses to requests whose `Origin` exactly matches an entry get `Access-Control-Allow-Origin`, and `OPTIONS` preflight answers `204` with allowed methods `POST, OPTIONS` and headers `authorization, x-api-key, content-type`. Other origins get no CORS headers, so browsers block them. `/api/v1/health` sends no CORS headers.
+`http://localhost:3000` and `https://www.skevo.in` are allowed by default. Add further exact origins with `ALLOWED_ORIGINS=https://a.example,https://b.example`; responses to requests whose `Origin` exactly matches an allowed entry get `Access-Control-Allow-Origin`, and `OPTIONS` preflight answers `204` with allowed methods `POST, OPTIONS` and headers `authorization, x-api-key, content-type`. Other origins get no CORS headers, so browsers block them. `/api/v1/health` sends no CORS headers.
